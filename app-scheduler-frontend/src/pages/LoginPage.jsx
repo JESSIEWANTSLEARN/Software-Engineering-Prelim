@@ -1,17 +1,31 @@
 import { AlertCircle, CalendarCheck, ShieldCheck, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import cabuyaoHospital from '../assets/cabuyao-hospital.jpg'
 import hainLogo from '../assets/hain-logo.png'
 import { DEMO_ACCOUNTS, ROLE_HOME } from '../constants/cabuyao'
 import { useAuth } from '../context/useAuth'
 import { useFormValidationAria } from '../hooks/useFormValidationAria'
 
+const ROUTE_ALLOWED_ROLES = {
+  '/resident': ['resident'],
+  '/staff': ['health_staff', 'admin'],
+  '/admin': ['admin'],
+}
+
+function resolvePostLoginPath(role, from) {
+  if (from && ROUTE_ALLOWED_ROLES[from]?.includes(role)) {
+    return from
+  }
+  return ROLE_HOME[role] || '/resident'
+}
+
 export function LoginPage() {
-  const { user, login } = useAuth()
+  const { user, loading, login } = useAuth()
+  const location = useLocation()
   const navigate = useNavigate()
   const formRef = useRef(null)
-  useFormValidationAria(formRef)
+  const syncValidation = useFormValidationAria(formRef)
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -19,8 +33,14 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+  const from = location.state?.from
+
+  if (loading) {
+    return <div className="center-screen">Loading Cabuyao HAIN Center portal...</div>
+  }
+
   if (user) {
-    return <Navigate to={ROLE_HOME[user.role] || '/resident'} replace />
+    return <Navigate to={resolvePostLoginPath(user.role, from)} replace />
   }
 
   async function handleSubmit(event) {
@@ -29,7 +49,7 @@ export function LoginPage() {
     setSubmitting(true)
     try {
       const signedIn = await login({ email, password })
-      navigate(ROLE_HOME[signedIn.role] || '/resident', { replace: true })
+      navigate(resolvePostLoginPath(signedIn.role, from), { replace: true })
     } catch (err) {
       setError(err.message || 'Unable to sign in. Please verify your credentials.')
     } finally {
@@ -41,6 +61,7 @@ export function LoginPage() {
     setEmail(account.email)
     setPassword(account.password)
     setError('')
+    requestAnimationFrame(() => syncValidation())
   }
 
   return (

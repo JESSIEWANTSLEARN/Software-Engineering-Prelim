@@ -6,8 +6,10 @@ import {
   Pencil,
   Plus,
   Printer,
+  ShieldAlert,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import hainLogo from '../assets/hain-logo.png'
 import { ModalDialog } from '../components/ModalDialog'
 import { PortalLayout } from '../components/PortalLayout'
@@ -32,6 +34,9 @@ const REPORT_TABLE_LABELS = {
 }
 
 export function AdminDashboard() {
+  const location = useLocation()
+  const accessDenied = location.state?.accessDenied || ''
+
   const [overview, setOverview] = useState(null)
   const [report, setReport] = useState(null)
   const [overviewLoadedKey, setOverviewLoadedKey] = useState(-1)
@@ -177,6 +182,13 @@ export function AdminDashboard() {
 
   return (
     <PortalLayout>
+      {accessDenied && (
+        <div className="alert alert-warning no-print" role="alert">
+          <ShieldAlert size={18} aria-hidden="true" />
+          <span>{accessDenied}</span>
+        </div>
+      )}
+
       <div className="page-header no-print">
         <div>
           <h1>Admin Capacity &amp; Utilization Console</h1>

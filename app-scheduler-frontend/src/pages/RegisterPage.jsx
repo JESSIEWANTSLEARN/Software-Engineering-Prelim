@@ -8,10 +8,11 @@ import { useAuth } from '../context/useAuth'
 import { useFormValidationAria } from '../hooks/useFormValidationAria'
 
 export function RegisterPage() {
-  const { user, register } = useAuth()
+  const { user, loading, register } = useAuth()
   const navigate = useNavigate()
   const formRef = useRef(null)
-  useFormValidationAria(formRef)
+  const confirmPasswordRef = useRef(null)
+  const syncValidation = useFormValidationAria(formRef)
 
   const [form, setForm] = useState({
     full_name: '',
@@ -27,12 +28,30 @@ export function RegisterPage() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+  if (loading) {
+    return <div className="center-screen">Loading Cabuyao HAIN Center portal...</div>
+  }
+
   if (user) {
     return <Navigate to={ROLE_HOME[user.role] || '/resident'} replace />
   }
 
   function updateField(name, value) {
-    setForm((prev) => ({ ...prev, [name]: value }))
+    const next = { ...form, [name]: value }
+    setForm(next)
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => {
+        const copy = { ...prev }
+        delete copy[name]
+        return copy
+      })
+    }
+    if ((name === 'password' || name === 'password_confirmation') && confirmPasswordRef.current) {
+      const mismatch =
+        next.password_confirmation.length > 0 && next.password !== next.password_confirmation
+      confirmPasswordRef.current.setCustomValidity(mismatch ? 'Passwords must match.' : '')
+      requestAnimationFrame(() => syncValidation())
+    }
   }
 
   async function handleSubmit(event) {
@@ -115,6 +134,9 @@ export function RegisterPage() {
                 type="text"
                 autoComplete="name"
                 enterKeyHint="next"
+                maxLength={120}
+                aria-invalid={fieldErrors.full_name ? 'true' : undefined}
+                aria-describedby={fieldErrors.full_name ? 'reg-name-server-error' : undefined}
                 data-error="reg-name-error"
                 value={form.full_name}
                 onChange={(e) => updateField('full_name', e.target.value)}
@@ -124,7 +146,11 @@ export function RegisterPage() {
               <div id="reg-name-error" className="error-msg">
                 Please enter your full name.
               </div>
-              {fieldErrors.full_name && <div className="field-error">{fieldErrors.full_name[0]}</div>}
+              {fieldErrors.full_name && (
+                <div id="reg-name-server-error" className="field-error">
+                  {fieldErrors.full_name[0]}
+                </div>
+              )}
             </div>
 
             <div className="form-row-2">
@@ -140,7 +166,11 @@ export function RegisterPage() {
                   autoComplete="username"
                   spellCheck={false}
                   enterKeyHint="next"
-                  aria-describedby="reg-email-hint"
+                  maxLength={120}
+                  aria-invalid={fieldErrors.email ? 'true' : undefined}
+                  aria-describedby={
+                    fieldErrors.email ? 'reg-email-hint reg-email-server-error' : 'reg-email-hint'
+                  }
                   data-error="reg-email-error"
                   value={form.email}
                   onChange={(e) => updateField('email', e.target.value)}
@@ -150,7 +180,11 @@ export function RegisterPage() {
                 <div id="reg-email-error" className="error-msg">
                   Please enter a valid email address.
                 </div>
-                {fieldErrors.email && <div className="field-error">{fieldErrors.email[0]}</div>}
+                {fieldErrors.email && (
+                  <div id="reg-email-server-error" className="field-error">
+                    {fieldErrors.email[0]}
+                  </div>
+                )}
               </div>
 
               <div className="field">
@@ -165,7 +199,13 @@ export function RegisterPage() {
                   inputMode="tel"
                   autoComplete="tel"
                   enterKeyHint="next"
-                  aria-describedby="reg-phone-hint"
+                  maxLength={20}
+                  aria-invalid={fieldErrors.contact_number ? 'true' : undefined}
+                  aria-describedby={
+                    fieldErrors.contact_number
+                      ? 'reg-phone-hint reg-phone-server-error'
+                      : 'reg-phone-hint'
+                  }
                   data-error="reg-phone-error"
                   value={form.contact_number}
                   onChange={(e) => updateField('contact_number', e.target.value)}
@@ -176,7 +216,9 @@ export function RegisterPage() {
                   Please enter your contact phone number.
                 </div>
                 {fieldErrors.contact_number && (
-                  <div className="field-error">{fieldErrors.contact_number[0]}</div>
+                  <div id="reg-phone-server-error" className="field-error">
+                    {fieldErrors.contact_number[0]}
+                  </div>
                 )}
               </div>
             </div>
@@ -238,7 +280,12 @@ export function RegisterPage() {
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
                     enterKeyHint="next"
-                    aria-describedby="reg-password-hint"
+                    aria-invalid={fieldErrors.password ? 'true' : undefined}
+                    aria-describedby={
+                      fieldErrors.password
+                        ? 'reg-password-hint reg-password-server-error'
+                        : 'reg-password-hint'
+                    }
                     data-error="reg-password-error"
                     value={form.password}
                     onChange={(e) => updateField('password', e.target.value)}
@@ -258,18 +305,26 @@ export function RegisterPage() {
                 <div id="reg-password-error" className="error-msg">
                   Password must be at least 8 characters long.
                 </div>
-                {fieldErrors.password && <div className="field-error">{fieldErrors.password[0]}</div>}
+                {fieldErrors.password && (
+                  <div id="reg-password-server-error" className="field-error">
+                    {fieldErrors.password[0]}
+                  </div>
+                )}
               </div>
 
               <div className="field">
                 <label htmlFor="password_confirmation">Confirm Password</label>
-                <span className="field-hint">Re-enter your password</span>
+                <span id="reg-confirm-hint" className="field-hint">
+                  Re-enter your password
+                </span>
                 <input
+                  ref={confirmPasswordRef}
                   id="password_confirmation"
                   name="password_confirmation"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
                   enterKeyHint="done"
+                  aria-describedby="reg-confirm-hint"
                   data-error="reg-confirm-error"
                   value={form.password_confirmation}
                   onChange={(e) => updateField('password_confirmation', e.target.value)}
@@ -277,7 +332,7 @@ export function RegisterPage() {
                   required
                 />
                 <div id="reg-confirm-error" className="error-msg">
-                  Please confirm your password (at least 8 characters).
+                  Passwords must match and be at least 8 characters long.
                 </div>
               </div>
             </div>

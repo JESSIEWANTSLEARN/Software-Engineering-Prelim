@@ -1,4 +1,6 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
+
+const SYNC_VALIDATION_EVENT = 'hain:sync-validation'
 
 /**
  * Bridges CSS :user-invalid with ARIA (aria-invalid, dynamic aria-describedby,
@@ -6,6 +8,10 @@ import { useEffect } from 'react'
  * (`validate-input-after-interaction` & `accessible-error-announcement`).
  */
 export function useFormValidationAria(formRef) {
+  const syncValidation = useCallback(() => {
+    formRef.current?.dispatchEvent(new CustomEvent(SYNC_VALIDATION_EVENT))
+  }, [formRef])
+
   useEffect(() => {
     const form = formRef.current
     if (!form) return
@@ -144,11 +150,22 @@ export function useFormValidationAria(formRef) {
       })
     }
 
+    const onSync = () => {
+      form.querySelectorAll('input, select, textarea').forEach((el) => {
+        if (!supportsUserInvalid && el.validity.valid) {
+          dirtyState.delete(el)
+          el.classList.remove('user-invalid-fallback')
+        }
+        syncAria(el)
+      })
+    }
+
     form.addEventListener('blur', onBlur, true)
     form.addEventListener('input', onInput)
     form.addEventListener('change', onChange, true)
     form.addEventListener('invalid', onInvalid, true)
     form.addEventListener('reset', onReset, true)
+    form.addEventListener(SYNC_VALIDATION_EVENT, onSync)
 
     return () => {
       clearTimeout(announceTimer)
@@ -158,6 +175,9 @@ export function useFormValidationAria(formRef) {
       form.removeEventListener('change', onChange, true)
       form.removeEventListener('invalid', onInvalid, true)
       form.removeEventListener('reset', onReset, true)
+      form.removeEventListener(SYNC_VALIDATION_EVENT, onSync)
     }
   }, [formRef])
+
+  return syncValidation
 }
