@@ -322,22 +322,30 @@ a:hover {
 }
 
 .field input,
-.field select {
+.field select,
+.field textarea {
   width: 100%;
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: #ffffff;
+  font-family: inherit;
   font-size: 14px;
   color: var(--text);
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 }
 
+.field textarea {
+  resize: vertical;
+  min-height: 76px;
+}
+
 .field input:focus-visible,
-.field select:focus-visible {
+.field select:focus-visible,
+.field textarea:focus-visible {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
+  box-shadow: 0 0 0 3px rgba(22, 45, 89, 0.18);
 }
 
 .password-wrap {
@@ -373,12 +381,12 @@ a:hover {
 }
 
 /* Show error states only after interaction (:user-invalid with :is() fallback) */
-.field :is(input, select):is(:user-invalid, .user-invalid-fallback) {
+.field :is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) {
   border-color: var(--danger);
   background-color: #fff5f5;
 }
 
-.field :is(input, select):user-valid {
+.field :is(input, select, textarea):user-valid {
   border-color: var(--success);
 }
 
@@ -389,7 +397,7 @@ a:hover {
   margin-top: 4px;
 }
 
-.field:has(:is(input, select):is(:user-invalid, .user-invalid-fallback)) > .error-msg {
+.field:has(:is(input, select, textarea):is(:user-invalid, .user-invalid-fallback)) > .error-msg {
   display: block;
 }
 
@@ -620,7 +628,8 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 12px 16px;
   position: sticky;
   inset-block-start: 0;
   z-index: 20;
@@ -657,7 +666,8 @@ a:hover {
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
 }
 
 .portal-nav {
@@ -809,7 +819,7 @@ a:hover {
 
 .services-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -960,7 +970,7 @@ progress.slot-progress::-moz-progress-bar {
     margin-block-end: 12px;
     border: 1px solid var(--border);
     border-radius: 10px;
-    overflow: hidden;
+    overflow: clip;
   }
 
   .responsive-table tbody th {
@@ -1064,7 +1074,7 @@ progress.slot-progress-full::-moz-progress-bar {
 
 .appointment-main {
   flex: 1;
-  min-width: 260px;
+  min-width: min(260px, 100%);
 }
 
 .appointment-header-line {
@@ -1194,6 +1204,11 @@ dialog::backdrop {
 
 .modal-close-btn:hover {
   background: var(--surface-subtle);
+}
+
+.modal-close-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .modal-body {
@@ -1340,8 +1355,32 @@ dialog::backdrop {
   body {
     background: #ffffff;
   }
-  .card,
+  .portal-content {
+    max-width: none;
+    padding: 0;
+  }
+  .table-wrapper {
+    max-block-size: none;
+    overflow: visible;
+    container-type: normal;
+  }
   dialog.modal-dialog {
+    position: static;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    box-shadow: none;
+    border: 1px solid #cbd5e1;
+  }
+  dialog::backdrop {
+    display: none;
+    background: transparent;
+  }
+  .modal-body {
+    overflow: visible;
+  }
+  .card {
     box-shadow: none;
     border: 1px solid #cbd5e1;
   }
@@ -1365,6 +1404,44 @@ dialog::backdrop {
   .form-row-2,
   .sector-grid,
   .demo-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    padding: 12px 16px;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .topbar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .user-pill {
+    text-align: left;
+  }
+  .portal-content {
+    padding: 20px 14px 36px;
+  }
+  .auth-main {
+    padding: 20px 14px;
+  }
+  .auth-card {
+    padding: 22px 18px;
+  }
+  .facility-banner {
+    padding: 20px 16px;
+  }
+  .facility-banner-controls {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .slip-grid {
     grid-template-columns: 1fr;
   }
 }

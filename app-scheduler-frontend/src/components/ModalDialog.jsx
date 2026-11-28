@@ -11,7 +11,12 @@ import { useEffect, useId, useRef } from 'react'
  */
 export function ModalDialog({ open, title, onClose, children, className = '' }) {
   const dialogRef = useRef(null)
+  const onCloseRef = useRef(onClose)
   const headingId = useId()
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -30,7 +35,7 @@ export function ModalDialog({ open, title, onClose, children, className = '' }) 
 
     const handleClose = () => {
       dialog.returnValue = ''
-      onClose()
+      onCloseRef.current?.()
     }
 
     dialog.addEventListener('close', handleClose)
@@ -60,7 +65,7 @@ export function ModalDialog({ open, title, onClose, children, className = '' }) 
       dialog.removeEventListener('close', handleClose)
       if (cleanupFallback) cleanupFallback()
     }
-  }, [onClose])
+  }, [])
 
   return (
     <dialog
@@ -75,7 +80,7 @@ export function ModalDialog({ open, title, onClose, children, className = '' }) 
         </h1>
         <button
           type="button"
-          className="modal-close-btn"
+          className="modal-close-btn no-print"
           aria-label="Close dialog"
           onClick={() => dialogRef.current?.close()}
         >

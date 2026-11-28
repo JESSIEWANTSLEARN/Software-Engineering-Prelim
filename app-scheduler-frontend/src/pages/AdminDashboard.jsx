@@ -264,10 +264,13 @@ export function AdminDashboard() {
           <div
             tabIndex={0}
             role="region"
-            aria-labelledby="admin-services-caption"
+            aria-labelledby="admin-services-table-caption"
             className="table-wrapper"
           >
             <table className="responsive-table" style={ADMIN_SERVICE_LABELS}>
+              <caption id="admin-services-table-caption" className="visually-hidden">
+                Health services and daily slot capacity configuration
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Service</th>
@@ -402,10 +405,14 @@ export function AdminDashboard() {
             <div
               tabIndex={0}
               role="region"
-              aria-labelledby="utilization-report-caption"
+              aria-labelledby="utilization-report-table-caption"
               className="table-wrapper"
             >
               <table className="responsive-table" style={REPORT_TABLE_LABELS}>
+                <caption id="utilization-report-table-caption" className="visually-hidden">
+                  Utilization summary report by health service for {activeReport?.from || fromDate} to{' '}
+                  {activeReport?.to || toDate}
+                </caption>
                 <thead>
                   <tr>
                     <th scope="col">Service</th>
@@ -496,8 +503,9 @@ export function AdminDashboard() {
 
           <div className="field">
             <label htmlFor="svc-req">Required Physical Documents</label>
-            <input
+            <textarea
               id="svc-req"
+              rows={3}
               required
               maxLength={1000}
               value={serviceForm.requirements_note}

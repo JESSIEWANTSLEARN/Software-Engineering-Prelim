@@ -159,14 +159,14 @@ export function ResidentDashboard() {
   return (
     <PortalLayout>
       {accessDenied && (
-        <div className="alert alert-warning" role="alert">
+        <div className="alert alert-warning no-print" role="alert">
           <ShieldAlert size={18} aria-hidden="true" />
           <span>{accessDenied}</span>
         </div>
       )}
 
       {statusMessage && (
-        <div className="alert alert-success" role="status">
+        <div className="alert alert-success no-print" role="status">
           <CheckCircle2 size={18} aria-hidden="true" />
           <span>{statusMessage}</span>
         </div>
@@ -415,13 +415,15 @@ export function ResidentDashboard() {
                   </div>
 
                   <div className="appointment-actions">
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => setSlipAppointment(appt)}
-                    >
-                      <Printer size={15} aria-hidden="true" /> Print Slip
-                    </button>
+                    {appt.status !== 'cancelled' && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => setSlipAppointment(appt)}
+                      >
+                        <Printer size={15} aria-hidden="true" /> Print Slip
+                      </button>
+                    )}
                     {appt.status === 'confirmed' && (
                       <button
                         type="button"
@@ -589,6 +591,12 @@ export function ResidentDashboard() {
                 <dd>{String(slipAppointment.appointment_date).slice(0, 10)}</dd>
               </div>
               <div>
+                <dt>Status</dt>
+                <dd>
+                  {APPOINTMENT_STATUS_LABELS[slipAppointment.status] || slipAppointment.status}
+                </dd>
+              </div>
+              <div>
                 <dt>Priority-Index Score</dt>
                 <dd>
                   <strong>P = {slipAppointment.priority_score}</strong> ({slipAppointment.urgency_level.replaceAll('_', ' ')})
@@ -598,6 +606,17 @@ export function ResidentDashboard() {
                 <dt>Required Physical Documents</dt>
                 <dd>{slipAppointment.service?.requirements_note}</dd>
               </div>
+              {slipAppointment.medical_aid_request && (
+                <div>
+                  <dt>Medical Aid Request</dt>
+                  <dd>
+                    {slipAppointment.medical_aid_request.assistance_type.replaceAll('_', ' ')} (
+                    {AID_STATUS_LABELS[slipAppointment.medical_aid_request.aid_status] ||
+                      slipAppointment.medical_aid_request.aid_status}
+                    )
+                  </dd>
+                </div>
+              )}
             </dl>
 
             <div className="modal-actions no-print">
