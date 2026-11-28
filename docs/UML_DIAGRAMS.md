@@ -11,31 +11,35 @@ flowchart LR
     Admin((System Administrator))
 
     subgraph HAIN["Cabuyao HAIN Center Scheduling System"]
-        UC1["Register & Login (Barangay + Sector)"]
+        UC1a["Register Resident Account (Barangay + Sector)"]
+        UC1b["Login & Logout"]
         UC2["View Live Remaining Daily Slots"]
         UC3["Book Priority-Indexed Appointment"]
         UC4["Print Booking Slip / Cancel Slot"]
         UC5["Track Medical Aid Document Checklist"]
         UC6["View Priority-Sorted Daily Queue"]
-        UC7["Update Disposition (Completed / No-Show)"]
+        UC7["Update Disposition (Confirmed / Completed / No-Show / Cancelled)"]
         UC8["Verify 3-Item Medical Aid Checklist"]
         UC9["Manage Services & Daily Capacity Caps"]
         UC10["Generate Printable Utilization Reports"]
     end
 
-    Resident --> UC1
+    Resident --> UC1a
+    Resident --> UC1b
     Resident --> UC2
     Resident --> UC3
     Resident --> UC4
     Resident --> UC5
 
-    Staff --> UC1
+    Staff --> UC1b
     Staff --> UC6
     Staff --> UC7
     Staff --> UC8
 
-    Admin --> UC1
+    Admin --> UC1b
     Admin --> UC6
+    Admin --> UC7
+    Admin --> UC8
     Admin --> UC9
     Admin --> UC10
 ```
@@ -51,22 +55,32 @@ sequenceDiagram
     participant Prio as PriorityIndexService
     participant DB as MySQL / SQLite (4 Tables)
 
-    Resident->>UI: Select service, date & urgency
+    Resident->>UI: Select service, date, urgency, optional notes & assistanceType
     UI->>API: POST /api/appointments
-    API->>Svc: book(patient, service, date, urgency)
-    Svc->>DB: Lock health_service & count active bookings
-    alt Remaining Slots <= 0
-        Svc-->>API: throw DailyCapacityReachedException
-        API-->>UI: 422 "Daily capacity reached for selected date"
-        UI-->>Resident: Display capacity error banner
-    else Remaining Slots > 0
-        Svc->>Prio: calculate(urgency_level, sector_type)
-        Prio-->>Svc: P_score = W_urgency + W_sector
-        Svc->>DB: INSERT appointment (HAIN-YYYY-XXXX) [+ medical_aid_request]
-        DB-->>Svc: Saved Appointment
-        Svc-->>API: Appointment with relations
-        API-->>UI: 201 Created
-        UI-->>Resident: Open Printable Booking Slip modal
+    API->>Svc: book(patient, service, date, urgency, notes, assistanceType)
+    Svc->>DB: Lock health_service row (FOR UPDATE)
+    alt Service Inactive (!is_active)
+        Svc-->>API: throw InvalidArgumentException
+        API-->>UI: 422 "Selected health service is currently inactive."
+        UI-->>Resident: Display booking error banner
+    else Service Active
+        Svc->>DB: Count active bookings (status != 'cancelled')
+        alt Remaining Slots <= 0
+            Svc-->>API: throw DailyCapacityReachedException
+            API-->>UI: 422 "Daily capacity reached for selected date"
+            UI-->>Resident: Display capacity error banner
+        else Remaining Slots > 0
+            Svc->>Prio: calculate(urgency_level, sector_type)
+            Prio-->>Svc: P_score = W_urgency + W_sector
+            Svc->>DB: Generate unique HAIN-YYYY-XXXX & INSERT appointment
+            opt service_category == 'medical_aid' or assistanceType != null
+                Svc->>DB: INSERT medical_aid_request (pending_review)
+            end
+            DB-->>Svc: Saved Appointment
+            Svc-->>API: Appointment with relations
+            API-->>UI: 201 Created
+            UI-->>Resident: Open Printable Booking Slip modal
+        end
     end
 ```
 
@@ -74,21 +88,30 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start([Start Daily Clinic Intake]) --> Load["Staff loads /api/staff/queue?date=YYYY-MM-DD"]
+    Start([Start Daily Clinic Intake]) --> Load["Staff/Admin loads GET /api/staff/queue?date=YYYY-MM-DD"]
     Load --> Sort["DB sorts ORDER BY priority_score DESC, created_at ASC"]
-    Sort --> CallNext["Call highest-priority patient"]
-    CallNext --> Present{Patient Arrived?}
-    Present -- No --> MarkNoShow["PATCH status = no_show"]
-    Present -- Yes --> IsAid{Medical Aid Service?}
-    IsAid -- Yes --> CheckDocs["Verify 3-item physical checklist (ID, Indigency, Abstract)"]
-    CheckDocs --> CompleteDocs{All Docs Valid?}
-    CompleteDocs -- No --> MarkIncomplete["PATCH aid_status = incomplete_docs + staff_remarks"]
-    CompleteDocs -- Yes --> MarkVerified["PATCH aid_status = verified_approved"]
-    MarkIncomplete --> End([Update Resident Dashboard & Utilization Logs])
-    MarkVerified --> MarkDone["PATCH status = completed"]
-    IsAid -- No --> MarkDone
-    MarkDone --> End
-    MarkNoShow --> End
+    Sort --> Select["Select queued appointment"]
+    Select --> Action{Staff Action?}
+
+    Action -- "Update Disposition" --> Disp["PATCH /api/staff/appointments/{appointment}/status"]
+    Disp --> DispVal{New Status}
+    DispVal -- confirmed --> SetConfirmed["Revert / keep confirmed"]
+    DispVal -- completed --> SetCompleted["Mark completed"]
+    DispVal -- no_show --> SetNoShow["Mark no_show"]
+    DispVal -- cancelled --> SetCancelled["Mark cancelled (frees slot)"]
+    SetConfirmed --> End([Refresh Queue, Resident Dashboard & Utilization Logs])
+    SetCompleted --> End
+    SetNoShow --> End
+    SetCancelled --> End
+
+    Action -- "Verify Medical Aid (if medical_aid_request exists)" --> CheckDocs["Verify 3-item physical checklist (ID, Indigency, Abstract) + optional staff_remarks"]
+    CheckDocs --> AidChoice{Verification Status}
+    AidChoice -- pending_review --> SavePending["PATCH /api/staff/medical-aid/{medicalAidRequest} = pending_review"]
+    AidChoice -- incomplete_docs --> SaveIncomplete["PATCH /api/staff/medical-aid/{medicalAidRequest} = incomplete_docs"]
+    AidChoice -- verified_approved --> SaveVerified["PATCH /api/staff/medical-aid/{medicalAidRequest} = verified_approved"]
+    SavePending --> End
+    SaveIncomplete --> End
+    SaveVerified --> End
 ```
 
 ## 4. Class Diagram — Laravel Domain Models & Services
@@ -100,9 +123,15 @@ classDiagram
         +string full_name
         +string email
         +string contact_number
+        +string password_hash
         +string barangay
         +string sector_type
         +string role
+        +string remember_token
+        +Carbon created_at
+        +Carbon updated_at
+        +getAuthPasswordName() string
+        +appointments() HasMany
         +hasAnyRole(roles) bool
     }
 
@@ -113,24 +142,40 @@ classDiagram
         +int daily_capacity
         +string requirements_note
         +bool is_active
+        +Carbon created_at
+        +Carbon updated_at
+        +appointments() HasMany
     }
 
     class Appointment {
         +int appointment_id
         +string reference_code
+        +int patient_id
+        +int service_id
         +date appointment_date
         +string urgency_level
         +int priority_score
+        +string patient_notes
         +string status
+        +Carbon created_at
+        +Carbon updated_at
+        +patient() BelongsTo
+        +service() BelongsTo
+        +medicalAidRequest() HasOne
     }
 
     class MedicalAidRequest {
         +int aid_id
+        +int appointment_id
         +string assistance_type
         +bool has_valid_id
         +bool has_barangay_indigency
         +bool has_medical_abstract
+        +string staff_remarks
         +string aid_status
+        +Carbon created_at
+        +Carbon updated_at
+        +appointment() BelongsTo
         +getMissingRequirementsAttribute() array
     }
 
@@ -142,6 +187,7 @@ classDiagram
 
     class AppointmentBookingService {
         +book(patient, service, date, urgency, notes, assistanceType) Appointment
+        -generateReferenceCode(appointmentDate) string
     }
 
     User "1" --> "0..*" Appointment : books

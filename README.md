@@ -15,7 +15,7 @@ This web system replaces manual walk-in logbooks for Cabuyao community healthcar
 2. **Deterministic Priority-Index Engine (SO 2)** — ranks the daily clinic queue automatically by clinical urgency and vulnerable-sector status, with a strict FIFO tie-breaker (`ORDER BY priority_score DESC, created_at ASC`).
 3. **Role-Based Portals (RBAC)** — separate dashboards for **Residents/Patients**, **Health Center Staff**, and **System Administrators**.
 4. **Medical Assistance Requirement Checklist Tracking** — staff verify physical documents (**Valid ID**, **Barangay Indigency Certificate**, **Medical Abstract / Prescription**) and residents immediately see missing-document feedback.
-5. **Printable Booking Slips & Utilization Summary Reports** — unique `HAIN-YYYY-XXXX` booking slips for residents and filterable date-range utilization reports (`Total Booked`, `Completed`, `No-Show`) for administrators.
+5. **Printable Booking Slips & Utilization Summary Reports** — unique `HAIN-YYYY-XXXX` booking slips for residents and filterable date-range utilization reports (`Total Booked`, `Completed`, `No-Show`, `Confirmed` in the UI; API also returns `Cancelled`) for administrators.
 
 ---
 
@@ -60,6 +60,7 @@ Queue ordering: `ORDER BY priority_score DESC, created_at ASC` (FIFO tie-breaker
 ### Repository Structure
 ```text
 Software-Engineering-Prelim/
+├── .agents/                  # Agent skills (modern-web-guidance)
 ├── app-scheduler-backend/    # Laravel 13 API, 4-table migrations, seeders, Pest 5 tests
 ├── app-scheduler-frontend/   # Vite 8 + React 19 portals (Resident, Staff, Admin)
 ├── database/
@@ -69,6 +70,7 @@ Software-Engineering-Prelim/
 │   ├── ERD.md                # 4-table 3NF Mermaid Entity-Relationship Diagram
 │   ├── TEST_CASES.md         # CSP109 Verification Matrix (TC-01 to TC-06)
 │   └── UML_DIAGRAMS.md       # Use Case, Sequence, Activity & Class diagrams
+├── AGENTS.md                 # Project engineering & quality-gate guidelines
 ├── PROJECT_SPEC.md           # Concept paper & 5-week technical blueprint
 └── README.md
 ```
@@ -91,7 +93,7 @@ CREATE DATABASE IF NOT EXISTS community_health_scheduler
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 ```
-*(Optional: You can also inspect or run `database/schema.sql` directly for the raw 4-table SQL DDL, though Laravel migrations below create the exact same 4 tables plus Laravel's `sessions`/`cache`/`jobs` tables.)*
+*(Optional: You can also inspect or run `database/schema.sql` directly for the standalone 4-table SQL DDL with DB-level `CURRENT_TIMESTAMP` defaults. Laravel migrations below create the 4 domain tables with Eloquent-managed timestamps plus Laravel's 7 framework tables: `sessions`, `password_reset_tokens`, `cache`, `cache_locks`, `jobs`, `job_batches`, and `failed_jobs`.)*
 
 ### Step 2: Configure & Migrate the Laravel 13 Backend
 ```powershell
@@ -99,7 +101,7 @@ cd app-scheduler-backend
 composer install
 copy .env.example .env
 ```
-Edit `app-scheduler-backend/.env` with your local MySQL 8.0 credentials (`DB_DATABASE=community_health_scheduler`, `DB_USERNAME=root`, `DB_PASSWORD=your_mysql_password` — or switch `DB_CONNECTION=sqlite` for zero-config local runs), then run:
+Edit `app-scheduler-backend/.env` with your local MySQL 8.0 credentials (`DB_DATABASE=community_health_scheduler`, `DB_USERNAME=root`, `DB_PASSWORD=your_mysql_password`). For zero-config local SQLite runs instead, set `DB_CONNECTION=sqlite`, **comment out or remove `DB_DATABASE=community_health_scheduler`** (so Laravel defaults to `database/database.sqlite`), and ensure `database/database.sqlite` exists (`New-Item -ItemType File -Force database\database.sqlite`). Then run:
 ```powershell
 php artisan key:generate
 php artisan migrate:fresh --seed
@@ -124,7 +126,7 @@ All seeded accounts share the password **`Password123!`** (also available as 1-c
 
 | Role | Email | Sector / Weight | Portal URL |
 | --- | --- | --- | --- |
-| **System Admin** | `admin@cabuyao-hain.local` | Regular (`+0`) | `/admin` |
+| **System Admin** | `admin@cabuyao-hain.local` | Regular (`+0`) | `/admin` (also authorized on `/staff`) |
 | **Health Center Staff** | `staff@cabuyao-hain.local` | Regular (`+0`) | `/staff` |
 | **Resident (Regular)** | `resident@cabuyao-hain.local` | Regular (`+0`) | `/resident` |
 | **Resident (Senior 60+)** | `senior@cabuyao-hain.local` | Senior Citizen (`+20`) | `/resident` |
@@ -133,16 +135,16 @@ All seeded accounts share the password **`Password123!`** (also available as 1-c
 
 ## Automated Verification & Quality Gates
 
-All **6 CSP109 Verification Test Cases** are verified automatically:
+All **6 CSP109 Verification Test Cases** are verified across the backend Pest 5 suite (`php artisan test`), with frontend UI checks verified manually (no frontend test runner is configured):
 
-| Test ID | Module | Status |
-| --- | --- | --- |
-| **TC-01** | Daily Capacity Cap (10/10 CT Scan blocks 11th booking) | Passing |
-| **TC-02** | Priority-Index Calculation (Senior + Day-0 Animal Bite = `60` > Routine `10`) | Passing |
-| **TC-03** | FIFO Tie-Breaker (8:05 AM ordered ahead of 8:12 AM for equal `P = 10`) | Passing |
-| **TC-04** | Medical Aid 3-Item Checklist (`incomplete_docs` feedback on Resident dashboard) | Passing |
-| **TC-05** | Role Access Control (`resident` blocked with `403` on API & redirected from `/staff`) | Passing |
-| **TC-06** | Admin Utilization Summary (`Total Booked: 6, Completed: 5, No-Show: 1`) | Passing |
+| Test ID | Module | Verification | Status |
+| --- | --- | --- | --- |
+| **TC-01** | Daily Capacity Cap (10/10 CT Scan blocks 11th booking) | Automated (Pest 5) | Passing |
+| **TC-02** | Priority-Index Calculation (Senior + Day-0 Animal Bite = `60` > Routine `10`) | Automated (Pest 5) | Passing |
+| **TC-03** | FIFO Tie-Breaker (8:05 AM ordered ahead of 8:12 AM for equal `P = 10`) | Automated (Pest 5) | Passing |
+| **TC-04** | Medical Aid 3-Item Checklist (`incomplete_docs` feedback on Resident dashboard) | Automated API (Pest 5) + Manual UI | Passing |
+| **TC-05** | Role Access Control (`resident` blocked with `403` on API & redirected from `/staff`) | Automated API `403` (Pest 5) + Manual UI redirect (`ProtectedRoute`) | Passing |
+| **TC-06** | Admin Utilization Summary (`Total Booked: 6, Completed: 5, No-Show: 1`) | Automated (Pest 5) | Passing |
 
 ### Run Verification Commands
 ```powershell
