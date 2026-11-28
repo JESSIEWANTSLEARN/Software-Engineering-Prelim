@@ -12,9 +12,9 @@ class HealthServiceController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        /** @var array{date?: string} $validated */
+        /** @var array{date?: string|null} $validated */
         $validated = $request->validate([
-            'date' => ['sometimes', 'date_format:Y-m-d'],
+            'date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
         ]);
 
         $selectedDate = $validated['date'] ?? Carbon::today()->toDateString();
@@ -23,7 +23,7 @@ class HealthServiceController extends Controller
             ->where('is_active', true)
             ->withCount([
                 'appointments as booked_count' => function ($query) use ($selectedDate): void {
-                    $query->whereDate('appointment_date', $selectedDate)
+                    $query->where('appointment_date', $selectedDate)
                         ->where('status', '!=', 'cancelled');
                 },
             ])

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Casts\DateStringCast;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,7 +15,7 @@ use Illuminate\Support\Carbon;
  * @property string $reference_code
  * @property int $patient_id
  * @property int $service_id
- * @property Carbon $appointment_date
+ * @property CarbonImmutable $appointment_date
  * @property string $urgency_level
  * @property int $priority_score
  * @property string|null $patient_notes
@@ -52,7 +54,7 @@ class Appointment extends Model
     protected function casts(): array
     {
         return [
-            'appointment_date' => 'date',
+            'appointment_date' => DateStringCast::class,
             'priority_score' => 'integer',
         ];
     }

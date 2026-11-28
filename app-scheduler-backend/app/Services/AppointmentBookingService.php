@@ -8,6 +8,7 @@ use App\Models\HealthService;
 use App\Models\MedicalAidRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 class AppointmentBookingService
@@ -41,9 +42,28 @@ class AppointmentBookingService
                 throw new InvalidArgumentException('Selected health service is currently inactive.');
             }
 
+            if ($urgencyLevel === 'animal_bite_day0' && stripos($lockedService->service_name, 'anti-rabies') === false) {
+                throw ValidationException::withMessages([
+                    'urgency_level' => ['Day-0 Animal Bite urgency is only applicable to Anti-Rabies Vaccination.'],
+                ]);
+            }
+
+            $hasDuplicate = Appointment::query()
+                ->where('patient_id', $patient->user_id)
+                ->where('service_id', $lockedService->service_id)
+                ->where('appointment_date', $appointmentDate)
+                ->where('status', '!=', 'cancelled')
+                ->exists();
+
+            if ($hasDuplicate) {
+                throw ValidationException::withMessages([
+                    'service_id' => ['You already have an active appointment for this service on the selected date.'],
+                ]);
+            }
+
             $bookedCount = Appointment::query()
                 ->where('service_id', $lockedService->service_id)
-                ->whereDate('appointment_date', $appointmentDate)
+                ->where('appointment_date', $appointmentDate)
                 ->where('status', '!=', 'cancelled')
                 ->count();
 
@@ -52,10 +72,10 @@ class AppointmentBookingService
             }
 
             $priorityScore = $this->priorityIndexService->calculate($urgencyLevel, $patient->sector_type);
-            $referenceCode = $this->generateReferenceCode($appointmentDate);
+            $year = substr($appointmentDate, 0, 4);
 
             $appointment = Appointment::query()->create([
-                'reference_code' => $referenceCode,
+                'reference_code' => 'TMP-'.bin2hex(random_bytes(8)),
                 'patient_id' => $patient->user_id,
                 'service_id' => $lockedService->service_id,
                 'appointment_date' => $appointmentDate,
@@ -63,6 +83,10 @@ class AppointmentBookingService
                 'priority_score' => $priorityScore,
                 'patient_notes' => $patientNotes !== null && trim($patientNotes) !== '' ? trim($patientNotes) : null,
                 'status' => 'confirmed',
+            ]);
+
+            $appointment->update([
+                'reference_code' => sprintf('HAIN-%s-%04d', $year, $appointment->appointment_id),
             ]);
 
             if ($lockedService->service_category === 'medical_aid' || $assistanceType !== null) {
@@ -81,23 +105,6 @@ class AppointmentBookingService
                 'patient:user_id,full_name,email,contact_number,barangay,sector_type',
                 'medicalAidRequest',
             ]);
-        });
-    }
-
-    private function generateReferenceCode(string $appointmentDate): string
-    {
-        $year = substr($appointmentDate, 0, 4);
-        $prefix = "HAIN-{$year}-";
-        $sequence = Appointment::query()
-            ->where('reference_code', 'like', "{$prefix}%")
-            ->count() + 1;
-
-        while (true) {
-            $candidate = sprintf('%s%04d', $prefix, $sequence);
-            if (! Appointment::query()->where('reference_code', $candidate)->exists()) {
-                return $candidate;
-            }
-            $sequence++;
-        }
+        }, 3);
     }
 }

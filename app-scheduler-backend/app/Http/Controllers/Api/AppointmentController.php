@@ -11,6 +11,8 @@ use App\Models\User;
 use App\Services\AppointmentBookingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,10 +31,18 @@ class AppointmentController extends Controller
             return response()->json(['message' => 'Unauthenticated.'], Response::HTTP_UNAUTHORIZED);
         }
 
+        $today = Carbon::today()->toDateString();
+        $maxBookingDate = Carbon::today()->addMonths(6)->toDateString();
+
         /** @var array{service_id: int, appointment_date: string, urgency_level: string, patient_notes?: string|null, assistance_type?: string|null} $validated */
         $validated = $request->validate([
             'service_id' => ['required', 'integer', 'exists:health_services,service_id'],
-            'appointment_date' => ['required', 'date_format:Y-m-d'],
+            'appointment_date' => [
+                'required',
+                'date_format:Y-m-d',
+                'after_or_equal:'.$today,
+                'before_or_equal:'.$maxBookingDate,
+            ],
             'urgency_level' => ['required', 'string', Rule::in(Appointment::URGENCY_LEVELS)],
             'patient_notes' => ['nullable', 'string', 'max:255'],
             'assistance_type' => ['nullable', 'string', Rule::in(MedicalAidRequest::ASSISTANCE_TYPES)],
@@ -76,23 +86,36 @@ class AppointmentController extends Controller
             return response()->json(['message' => 'Unauthenticated.'], Response::HTTP_UNAUTHORIZED);
         }
 
-        if ($appointment->patient_id !== $user->user_id) {
+        return DB::transaction(function () use ($appointment, $user): JsonResponse {
+            $locked = Appointment::query()
+                ->where('appointment_id', $appointment->appointment_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->patient_id !== $user->user_id) {
+                return response()->json([
+                    'message' => 'Forbidden. You may only cancel your own appointments.',
+                ], Response::HTTP_FORBIDDEN);
+            }
+
+            if ($locked->status !== 'confirmed') {
+                return response()->json([
+                    'message' => 'Only confirmed appointments can be cancelled.',
+                ], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+
+            if ($locked->appointment_date->lt(Carbon::today())) {
+                return response()->json([
+                    'message' => 'Past appointments cannot be cancelled.',
+                ], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+
+            $locked->update(['status' => 'cancelled']);
+
             return response()->json([
-                'message' => 'Forbidden. You may only cancel your own appointments.',
-            ], Response::HTTP_FORBIDDEN);
-        }
-
-        if ($appointment->status !== 'confirmed') {
-            return response()->json([
-                'message' => 'Only confirmed appointments can be cancelled.',
-            ], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
-
-        $appointment->update(['status' => 'cancelled']);
-
-        return response()->json([
-            'message' => 'Appointment cancelled and daily slot released.',
-            'appointment' => $appointment->fresh(['service', 'medicalAidRequest']),
-        ]);
+                'message' => 'Appointment cancelled and daily slot released.',
+                'appointment' => $locked->fresh(['service', 'medicalAidRequest']),
+            ]);
+        }, 3);
     }
 }

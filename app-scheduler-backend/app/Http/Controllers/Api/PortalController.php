@@ -30,6 +30,7 @@ class PortalController extends Controller
             ->with(['service', 'medicalAidRequest'])
             ->latest('appointment_date')
             ->latest('created_at')
+            ->latest('appointment_id')
             ->get();
 
         return response()->json([
@@ -43,19 +44,20 @@ class PortalController extends Controller
 
     public function staffQueue(Request $request): JsonResponse
     {
-        /** @var array{date?: string} $validated */
+        /** @var array{date?: string|null} $validated */
         $validated = $request->validate([
-            'date' => ['sometimes', 'date_format:Y-m-d'],
+            'date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
         ]);
 
         $selectedDate = $validated['date'] ?? Carbon::today()->toDateString();
 
         $queue = Appointment::query()
             ->with(['patient:user_id,full_name,barangay,sector_type,contact_number', 'service:service_id,service_name,service_category', 'medicalAidRequest'])
-            ->whereDate('appointment_date', $selectedDate)
+            ->where('appointment_date', $selectedDate)
             ->where('status', '!=', 'cancelled')
             ->orderByDesc('priority_score')
             ->orderBy('created_at')
+            ->orderBy('appointment_id')
             ->get();
 
         return response()->json([
