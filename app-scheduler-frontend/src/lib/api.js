@@ -1,7 +1,14 @@
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '')
+
 let unauthorizedHandler = null
 
 export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = handler
+}
+
+function resolveApiUrl(path) {
+  if (/^https?:\/\//i.test(path)) return path
+  return `${API_BASE_URL}${path}`
 }
 
 export class ApiError extends Error {
@@ -16,7 +23,7 @@ export class ApiError extends Error {
 export async function apiRequest(path, options = {}) {
   const { method = 'GET', body, headers = {} } = options
 
-  const response = await fetch(path, {
+  const response = await fetch(resolveApiUrl(path), {
     method,
     credentials: 'include',
     headers: {
