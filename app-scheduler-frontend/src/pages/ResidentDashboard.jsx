@@ -23,17 +23,19 @@ import {
 } from '../constants/cabuyao'
 import { useAuth } from '../context/useAuth'
 import { apiRequest } from '../lib/api'
+import { formatLocalDate, isIsoDateString } from '../lib/format'
 
 export function ResidentDashboard() {
   const { user } = useAuth()
   const location = useLocation()
   const accessDenied = location.state?.accessDenied || ''
+  const today = formatLocalDate()
 
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [selectedDate, setSelectedDate] = useState(() => formatLocalDate())
   const [category, setCategory] = useState('all')
   const [services, setServices] = useState([])
   const [dashboard, setDashboard] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [loadedKey, setLoadedKey] = useState('')
   const [error, setError] = useState('')
   const [statusMessage, setStatusMessage] = useState('')
 
@@ -50,7 +52,13 @@ export function ResidentDashboard() {
   // Printable slip modal state
   const [slipAppointment, setSlipAppointment] = useState(null)
 
+  const isValidDate = isIsoDateString(selectedDate)
+  const isPastDate = isValidDate && selectedDate < today
+  const requestKey = `${selectedDate}|${refreshKey}`
+  const loading = isValidDate && loadedKey !== requestKey
+
   useEffect(() => {
+    if (!isValidDate) return
     let active = true
     Promise.all([
       apiRequest(`/api/services?date=${encodeURIComponent(selectedDate)}`),
@@ -63,16 +71,18 @@ export function ResidentDashboard() {
         setError('')
       })
       .catch((err) => {
-        if (active) setError(err.message || 'Failed to load service slots.')
+        if (!active) return
+        setServices([])
+        setError(err.message || 'Failed to load service slots.')
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (active) setLoadedKey(requestKey)
       })
 
     return () => {
       active = false
     }
-  }, [selectedDate, refreshKey])
+  }, [isValidDate, requestKey, selectedDate])
 
   function openBookingModal(service) {
     setBookingService(service)
@@ -104,6 +114,9 @@ export function ResidentDashboard() {
       setRefreshKey((k) => k + 1)
     } catch (err) {
       setBookingError(err.message || 'Unable to book slot.')
+      if (err.status === 422) {
+        setRefreshKey((k) => k + 1)
+      }
     } finally {
       setSubmittingBooking(false)
     }
@@ -171,6 +184,7 @@ export function ResidentDashboard() {
             <input
               id="slot-date"
               type="date"
+              min={today}
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
             />
@@ -235,9 +249,13 @@ export function ResidentDashboard() {
         </span>
       </div>
 
-      {loading ? (
+      {!isValidDate ? (
         <div className="card no-print" role="status">
-          Loading live HAIN Center service capacities...
+          Select a valid booking date to view available service slots.
+        </div>
+      ) : loading ? (
+        <div className="card no-print" role="status" aria-busy="true">
+          Loading live HAIN Center service capacities for {selectedDate}...
         </div>
       ) : (
         <div className="services-grid no-print">
@@ -275,11 +293,15 @@ export function ResidentDashboard() {
                 <button
                   type="button"
                   className="btn btn-primary btn-full"
-                  disabled={isFull}
+                  disabled={isFull || isPastDate}
                   onClick={() => openBookingModal(service)}
                 >
                   <CalendarPlus size={16} aria-hidden="true" />
-                  {isFull ? 'Daily capacity reached' : `Book for ${selectedDate}`}
+                  {isPastDate
+                    ? 'Past date (cannot book)'
+                    : isFull
+                      ? 'Daily capacity reached'
+                      : `Book for ${selectedDate}`}
                 </button>
               </article>
             )

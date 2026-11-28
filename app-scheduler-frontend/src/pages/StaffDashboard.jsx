@@ -11,6 +11,7 @@ import { ModalDialog } from '../components/ModalDialog'
 import { PortalLayout } from '../components/PortalLayout'
 import { AID_STATUS_LABELS, APPOINTMENT_STATUS_LABELS } from '../constants/cabuyao'
 import { apiRequest } from '../lib/api'
+import { formatLocalDate, isIsoDateString } from '../lib/format'
 
 const STAFF_QUEUE_LABELS = {
   '--label-2': '"Reference"',
@@ -24,9 +25,9 @@ export function StaffDashboard() {
   const location = useLocation()
   const accessDenied = location.state?.accessDenied || ''
 
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [selectedDate, setSelectedDate] = useState(() => formatLocalDate())
   const [queueData, setQueueData] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [loadedKey, setLoadedKey] = useState('')
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
   const [busyId, setBusyId] = useState(null)
@@ -43,7 +44,12 @@ export function StaffDashboard() {
   const [savingAid, setSavingAid] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
 
+  const isValidDate = isIsoDateString(selectedDate)
+  const requestKey = `${selectedDate}|${refreshKey}`
+  const loading = isValidDate && loadedKey !== requestKey
+
   useEffect(() => {
+    if (!isValidDate) return
     let active = true
     apiRequest(`/api/staff/queue?date=${encodeURIComponent(selectedDate)}`)
       .then((res) => {
@@ -52,15 +58,17 @@ export function StaffDashboard() {
         setError('')
       })
       .catch((err) => {
-        if (active) setError(err.message || 'Failed to load staff queue.')
+        if (!active) return
+        setQueueData(null)
+        setError(err.message || 'Failed to load staff queue.')
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (active) setLoadedKey(requestKey)
       })
     return () => {
       active = false
     }
-  }, [selectedDate, refreshKey])
+  }, [isValidDate, requestKey, selectedDate])
 
   async function handleStatusUpdate(appointmentId, status) {
     setBusyId(appointmentId)
@@ -175,9 +183,13 @@ export function StaffDashboard() {
           <span className="badge badge-teal">Date: {selectedDate}</span>
         </div>
 
-        {loading ? (
-          <p role="status" style={{ color: 'var(--text-muted)' }}>
-            Loading priority-sorted queue...
+        {!isValidDate ? (
+          <p role="status" style={{ color: 'var(--text-muted)', margin: '8px 0 0' }}>
+            Select a valid queue date to view scheduled appointments.
+          </p>
+        ) : loading ? (
+          <p role="status" aria-busy="true" style={{ color: 'var(--text-muted)' }}>
+            Loading priority-sorted queue for {selectedDate}...
           </p>
         ) : (queueData?.queue?.length ?? 0) === 0 ? (
           <p style={{ color: 'var(--text-muted)', margin: '8px 0 0' }}>

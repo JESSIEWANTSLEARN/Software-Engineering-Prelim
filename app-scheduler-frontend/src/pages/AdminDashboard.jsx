@@ -13,6 +13,7 @@ import { ModalDialog } from '../components/ModalDialog'
 import { PortalLayout } from '../components/PortalLayout'
 import { CATEGORY_LABELS } from '../constants/cabuyao'
 import { apiRequest } from '../lib/api'
+import { formatLocalDate, formatLocalMonthStart, isIsoDateString } from '../lib/format'
 
 const ADMIN_SERVICE_LABELS = {
   '--label-2': '"Category"',
@@ -33,16 +34,15 @@ const REPORT_TABLE_LABELS = {
 export function AdminDashboard() {
   const [overview, setOverview] = useState(null)
   const [report, setReport] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [overviewLoadedKey, setOverviewLoadedKey] = useState(-1)
+  const [reportLoadedKey, setReportLoadedKey] = useState('')
   const [error, setError] = useState('')
+  const [reportError, setReportError] = useState('')
   const [feedback, setFeedback] = useState('')
 
-  // Utilization filter dates
-  const [fromDate, setFromDate] = useState(() => {
-    const now = new Date()
-    return new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10)
-  })
-  const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10))
+  // Utilization filter dates (local calendar dates, avoiding UTC shift)
+  const [fromDate, setFromDate] = useState(() => formatLocalMonthStart())
+  const [toDate, setToDate] = useState(() => formatLocalDate())
 
   // Service create/edit dialog
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -57,30 +57,59 @@ export function AdminDashboard() {
   const [savingService, setSavingService] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
 
+  const loadingOverview = overviewLoadedKey !== refreshKey
+  const hasValidDates = isIsoDateString(fromDate) && isIsoDateString(toDate)
+  const isValidRange = hasValidDates && fromDate <= toDate
+  const reportRequestKey = `${fromDate}|${toDate}|${refreshKey}`
+  const loadingReport = isValidRange && reportLoadedKey !== reportRequestKey
+  const rangeValidationMessage = !hasValidDates
+    ? 'Select both a start date and an end date to load the utilization report.'
+    : !isValidRange
+      ? 'Start date ("From") must be on or before end date ("To").'
+      : ''
+
   useEffect(() => {
     let active = true
-    Promise.all([
-      apiRequest('/api/admin/overview'),
-      apiRequest(
-        `/api/admin/reports/utilization?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}`,
-      ),
-    ])
-      .then(([overviewRes, reportRes]) => {
+    apiRequest('/api/admin/overview')
+      .then((overviewRes) => {
         if (!active) return
         setOverview(overviewRes)
-        setReport(reportRes)
         setError('')
       })
       .catch((err) => {
         if (active) setError(err.message || 'Failed to load admin console.')
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (active) setOverviewLoadedKey(refreshKey)
       })
     return () => {
       active = false
     }
-  }, [fromDate, toDate, refreshKey])
+  }, [refreshKey])
+
+  useEffect(() => {
+    if (!isValidRange) return
+    let active = true
+    apiRequest(
+      `/api/admin/reports/utilization?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}`,
+    )
+      .then((reportRes) => {
+        if (!active) return
+        setReport(reportRes)
+        setReportError('')
+      })
+      .catch((err) => {
+        if (!active) return
+        setReport(null)
+        setReportError(err.message || 'Failed to load utilization report.')
+      })
+      .finally(() => {
+        if (active) setReportLoadedKey(reportRequestKey)
+      })
+    return () => {
+      active = false
+    }
+  }, [fromDate, isValidRange, reportRequestKey, toDate])
 
   function openCreateDialog() {
     setEditingService(null)
@@ -139,7 +168,9 @@ export function AdminDashboard() {
   }
 
   const summary = overview?.summary
-  const totals = report?.totals
+  const activeReport = isValidRange && !reportError ? report : null
+  const totals = activeReport?.totals
+  const canPrintReport = Boolean(activeReport) && !loadingReport && !rangeValidationMessage
 
   return (
     <PortalLayout>
@@ -210,8 +241,8 @@ export function AdminDashboard() {
           <Building2 size={18} aria-hidden="true" /> Health Services &amp; Daily Capacity Caps
         </h2>
 
-        {loading ? (
-          <p role="status" style={{ color: 'var(--text-muted)' }}>
+        {loadingOverview && !overview ? (
+          <p role="status" aria-busy="true" style={{ color: 'var(--text-muted)' }}>
             Loading health services...
           </p>
         ) : (
@@ -275,7 +306,7 @@ export function AdminDashboard() {
             <strong>City of Cabuyao — HAIN Center</strong>
             <div>Community Health Services Utilization Summary Report</div>
             <div style={{ fontSize: 12 }}>
-              Period: {fromDate} to {toDate}
+              Period: {activeReport?.from || fromDate} to {activeReport?.to || toDate}
             </div>
           </div>
         </div>
@@ -294,6 +325,7 @@ export function AdminDashboard() {
               <input
                 id="report-from"
                 type="date"
+                max={isIsoDateString(toDate) ? toDate : undefined}
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
               />
@@ -303,6 +335,7 @@ export function AdminDashboard() {
               <input
                 id="report-to"
                 type="date"
+                min={isIsoDateString(fromDate) ? fromDate : undefined}
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
               />
@@ -311,6 +344,7 @@ export function AdminDashboard() {
               type="button"
               className="btn btn-primary"
               style={{ alignSelf: 'flex-end' }}
+              disabled={!canPrintReport}
               onClick={() => window.print()}
             >
               <Printer size={16} aria-hidden="true" /> Print Report
@@ -318,58 +352,73 @@ export function AdminDashboard() {
           </div>
         </div>
 
-        <div className="report-summary-strip">
-          <div>
-            <span>Total Booked</span>
-            <strong>{totals?.total_booked ?? 0}</strong>
+        {(rangeValidationMessage || reportError) && (
+          <div className="alert alert-danger no-print" role="alert">
+            <AlertTriangle size={18} aria-hidden="true" />
+            <span>{rangeValidationMessage || reportError}</span>
           </div>
-          <div>
-            <span>Completed</span>
-            <strong style={{ color: 'var(--success)' }}>{totals?.completed ?? 0}</strong>
-          </div>
-          <div>
-            <span>No-Show</span>
-            <strong style={{ color: 'var(--danger)' }}>{totals?.no_show ?? 0}</strong>
-          </div>
-          <div>
-            <span>Confirmed (Pending)</span>
-            <strong>{totals?.confirmed ?? 0}</strong>
-          </div>
-        </div>
+        )}
 
-        <div
-          tabIndex={0}
-          role="region"
-          aria-labelledby="utilization-report-caption"
-          className="table-wrapper"
-        >
-          <table className="responsive-table" style={REPORT_TABLE_LABELS}>
-            <thead>
-              <tr>
-                <th scope="col">Service</th>
-                <th scope="col">Category</th>
-                <th scope="col">Total Booked</th>
-                <th scope="col">Completed</th>
-                <th scope="col">No-Show</th>
-                <th scope="col">Confirmed</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(report?.by_service || []).map((row) => (
-                <tr key={row.service_id}>
-                  <th scope="row">{row.service_name}</th>
-                  <td>{CATEGORY_LABELS[row.service_category] || row.service_category}</td>
-                  <td>
-                    <strong>{row.total_booked}</strong>
-                  </td>
-                  <td>{row.completed}</td>
-                  <td>{row.no_show}</td>
-                  <td>{row.confirmed}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {loadingReport ? (
+          <p role="status" aria-busy="true" style={{ color: 'var(--text-muted)' }}>
+            Loading utilization summary for {fromDate} to {toDate}...
+          </p>
+        ) : (
+          <>
+            <div className="report-summary-strip">
+              <div>
+                <span>Total Booked</span>
+                <strong>{totals?.total_booked ?? 0}</strong>
+              </div>
+              <div>
+                <span>Completed</span>
+                <strong style={{ color: 'var(--success)' }}>{totals?.completed ?? 0}</strong>
+              </div>
+              <div>
+                <span>No-Show</span>
+                <strong style={{ color: 'var(--danger)' }}>{totals?.no_show ?? 0}</strong>
+              </div>
+              <div>
+                <span>Confirmed (Pending)</span>
+                <strong>{totals?.confirmed ?? 0}</strong>
+              </div>
+            </div>
+
+            <div
+              tabIndex={0}
+              role="region"
+              aria-labelledby="utilization-report-caption"
+              className="table-wrapper"
+            >
+              <table className="responsive-table" style={REPORT_TABLE_LABELS}>
+                <thead>
+                  <tr>
+                    <th scope="col">Service</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Total Booked</th>
+                    <th scope="col">Completed</th>
+                    <th scope="col">No-Show</th>
+                    <th scope="col">Confirmed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(activeReport?.by_service || []).map((row) => (
+                    <tr key={row.service_id}>
+                      <th scope="row">{row.service_name}</th>
+                      <td>{CATEGORY_LABELS[row.service_category] || row.service_category}</td>
+                      <td>
+                        <strong>{row.total_booked}</strong>
+                      </td>
+                      <td>{row.completed}</td>
+                      <td>{row.no_show}</td>
+                      <td>{row.confirmed}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </section>
 
       {/* Native <dialog> Add / Edit Service & Daily Capacity Modal */}
