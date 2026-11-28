@@ -1,0 +1,18 @@
+# OS & Editor temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Visual Studio & VS Code local state
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+.vscode/*
+!.vscode/extensions.json
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
