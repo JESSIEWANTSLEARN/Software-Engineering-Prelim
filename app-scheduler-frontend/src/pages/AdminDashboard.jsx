@@ -54,6 +54,7 @@ export function AdminDashboard() {
     requirements_note: '',
     is_active: true,
   })
+  const [serviceError, setServiceError] = useState('')
   const [savingService, setSavingService] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
 
@@ -113,6 +114,7 @@ export function AdminDashboard() {
 
   function openCreateDialog() {
     setEditingService(null)
+    setServiceError('')
     setServiceForm({
       service_name: '',
       service_category: 'diagnostics',
@@ -125,6 +127,7 @@ export function AdminDashboard() {
 
   function openEditDialog(service) {
     setEditingService(service)
+    setServiceError('')
     setServiceForm({
       service_name: service.service_name,
       service_category: service.service_category,
@@ -138,7 +141,7 @@ export function AdminDashboard() {
   async function handleSaveService(event) {
     event.preventDefault()
     setSavingService(true)
-    setError('')
+    setServiceError('')
     setFeedback('')
     try {
       const payload = {
@@ -161,7 +164,7 @@ export function AdminDashboard() {
       setDialogOpen(false)
       setRefreshKey((k) => k + 1)
     } catch (err) {
-      setError(err.message || 'Failed to save health service.')
+      setServiceError(err.message || 'Failed to save health service.')
     } finally {
       setSavingService(false)
     }
@@ -428,6 +431,13 @@ export function AdminDashboard() {
         onClose={() => setDialogOpen(false)}
       >
         <form className="form-grid" onSubmit={handleSaveService}>
+          {serviceError && (
+            <div className="alert alert-danger" role="alert" style={{ marginBottom: 0 }}>
+              <AlertTriangle size={18} aria-hidden="true" />
+              <span>{serviceError}</span>
+            </div>
+          )}
+
           <div className="field">
             <label htmlFor="svc-name">Service Name</label>
             <input

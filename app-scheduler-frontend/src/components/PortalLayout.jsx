@@ -1,5 +1,5 @@
 import { LogOut } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import hainLogo from '../assets/hain-logo.png'
 import { ROLE_LABELS } from '../constants/cabuyao'
 import { useAuth } from '../context/useAuth'
@@ -28,6 +28,22 @@ export function PortalLayout({ children }) {
 
         {user && (
           <div className="topbar-right">
+            {user.role === 'admin' && (
+              <nav className="portal-nav" aria-label="Admin portals">
+                <NavLink
+                  to="/admin"
+                  className={({ isActive }) => `portal-nav-link ${isActive ? 'active' : ''}`}
+                >
+                  Admin Console
+                </NavLink>
+                <NavLink
+                  to="/staff"
+                  className={({ isActive }) => `portal-nav-link ${isActive ? 'active' : ''}`}
+                >
+                  Staff Queue
+                </NavLink>
+              </nav>
+            )}
             <span className="badge badge-teal">{ROLE_LABELS[user.role] || user.role}</span>
             <div className="user-pill">
               <strong>{user.full_name}</strong>

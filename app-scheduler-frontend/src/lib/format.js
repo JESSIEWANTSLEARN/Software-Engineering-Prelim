@@ -21,3 +21,26 @@ export function formatLocalMonthStart(date = new Date()) {
 export function isIsoDateString(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
 }
+
+/**
+ * Formats a barangay name without duplicating "Brgy." on names starting with "Barangay".
+ */
+export function formatBarangay(name) {
+  if (!name) return ''
+  const trimmed = String(name).trim()
+  if (/^(brgy\.?|barangay)\b/i.test(trimmed)) {
+    return trimmed
+  }
+  return `Brgy. ${trimmed}`
+}
+
+/**
+ * Formats an ISO timestamp as a short local time (e.g., "8:05 AM") for queue FIFO display.
+ */
+export function formatLocalTime(isoString) {
+  if (!isoString) return ''
+  const parsed = new Date(isoString)
+  if (Number.isNaN(parsed.getTime())) return ''
+  return parsed.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+}
+

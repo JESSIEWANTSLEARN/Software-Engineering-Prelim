@@ -3,7 +3,9 @@ import {
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
+  RotateCcw,
   ShieldCheck,
+  XCircle,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -11,7 +13,7 @@ import { ModalDialog } from '../components/ModalDialog'
 import { PortalLayout } from '../components/PortalLayout'
 import { AID_STATUS_LABELS, APPOINTMENT_STATUS_LABELS } from '../constants/cabuyao'
 import { apiRequest } from '../lib/api'
-import { formatLocalDate, isIsoDateString } from '../lib/format'
+import { formatLocalDate, formatLocalTime, isIsoDateString } from '../lib/format'
 
 const STAFF_QUEUE_LABELS = {
   '--label-2': '"Reference"',
@@ -41,7 +43,12 @@ export function StaffDashboard() {
     staff_remarks: '',
     aid_status: 'pending_review',
   })
+  const [aidError, setAidError] = useState('')
   const [savingAid, setSavingAid] = useState(false)
+
+  // Staff cancellation confirmation modal state
+  const [cancellingItem, setCancellingItem] = useState(null)
+  const [cancelError, setCancelError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
 
   const isValidDate = isIsoDateString(selectedDate)
@@ -88,9 +95,31 @@ export function StaffDashboard() {
     }
   }
 
+  async function handleConfirmCancel() {
+    if (!cancellingItem) return
+    const appointmentId = cancellingItem.appointment_id
+    setBusyId(appointmentId)
+    setCancelError('')
+    setFeedback('')
+    try {
+      await apiRequest(`/api/staff/appointments/${appointmentId}/status`, {
+        method: 'PATCH',
+        body: { status: 'cancelled' },
+      })
+      setCancellingItem(null)
+      setFeedback(`Cancelled appointment ${cancellingItem.reference_code} and released daily slot.`)
+      setRefreshKey((k) => k + 1)
+    } catch (err) {
+      setCancelError(err.message || 'Failed to cancel appointment.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   function openAidModal(appointment) {
     const aid = appointment.medical_aid_request
     if (!aid) return
+    setAidError('')
     setEditingAid({ appointment, aid })
     setAidForm({
       has_valid_id: Boolean(aid.has_valid_id),
@@ -105,7 +134,7 @@ export function StaffDashboard() {
     event.preventDefault()
     if (!editingAid) return
     setSavingAid(true)
-    setError('')
+    setAidError('')
     try {
       await apiRequest(`/api/staff/medical-aid/${editingAid.aid.aid_id}`, {
         method: 'PATCH',
@@ -115,7 +144,7 @@ export function StaffDashboard() {
       setFeedback('Medical aid requirement checklist updated.')
       setRefreshKey((k) => k + 1)
     } catch (err) {
-      setError(err.message || 'Failed to update medical aid checklist.')
+      setAidError(err.message || 'Failed to update medical aid checklist.')
     } finally {
       setSavingAid(false)
     }
@@ -226,18 +255,33 @@ export function StaffDashboard() {
                       </th>
                       <td>
                         <code>{item.reference_code}</code>
+                        {item.created_at && (
+                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                            Booked {formatLocalTime(item.created_at)}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <strong>{item.patient?.full_name}</strong>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                           Brgy. {item.patient?.barangay} · {item.patient?.sector_type?.replace('_', ' ')}
                         </div>
+                        {item.patient?.contact_number && (
+                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                            {item.patient.contact_number}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <strong>{item.service?.service_name}</strong>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                           {item.urgency_level.replaceAll('_', ' ')}
                         </div>
+                        {item.patient_notes && (
+                          <div style={{ fontSize: 11, color: 'var(--text)', marginTop: 2 }}>
+                            Note: {item.patient_notes}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -287,6 +331,27 @@ export function StaffDashboard() {
                           >
                             No-Show
                           </button>
+                          {item.status !== 'confirmed' && (
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              disabled={busyId === item.appointment_id}
+                              onClick={() => handleStatusUpdate(item.appointment_id, 'confirmed')}
+                            >
+                              <RotateCcw size={13} aria-hidden="true" /> Confirmed
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            disabled={busyId === item.appointment_id}
+                            onClick={() => {
+                              setCancelError('')
+                              setCancellingItem(item)
+                            }}
+                          >
+                            <XCircle size={13} aria-hidden="true" /> Cancel
+                          </button>
                           {aid && (
                             <button
                               type="button"
@@ -322,6 +387,13 @@ export function StaffDashboard() {
                 {editingAid.aid.assistance_type.replaceAll('_', ' ')})
               </span>
             </div>
+
+            {aidError && (
+              <div className="alert alert-danger" role="alert" style={{ marginBottom: 0 }}>
+                <AlertTriangle size={18} aria-hidden="true" />
+                <span>{aidError}</span>
+              </div>
+            )}
 
             <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
               <legend style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
@@ -398,6 +470,50 @@ export function StaffDashboard() {
               </button>
             </div>
           </form>
+        )}
+      </ModalDialog>
+
+      {/* Native <dialog> Confirm Staff Cancellation */}
+      <ModalDialog
+        open={Boolean(cancellingItem)}
+        title="Cancel Queued Appointment"
+        onClose={() => setCancellingItem(null)}
+      >
+        {cancellingItem && (
+          <div className="form-grid">
+            <p style={{ margin: 0, fontSize: 14 }}>
+              Cancel appointment <code>{cancellingItem.reference_code}</code> for{' '}
+              <strong>{cancellingItem.patient?.full_name}</strong> (
+              {cancellingItem.service?.service_name})? This removes the patient from the daily queue
+              and releases their slot.
+            </p>
+
+            {cancelError && (
+              <div className="alert alert-danger" role="alert" style={{ marginBottom: 0 }}>
+                <AlertTriangle size={18} aria-hidden="true" />
+                <span>{cancelError}</span>
+              </div>
+            )}
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-outline"
+                autoFocus
+                onClick={() => setCancellingItem(null)}
+              >
+                Keep Appointment
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger-outline"
+                disabled={busyId === cancellingItem.appointment_id}
+                onClick={handleConfirmCancel}
+              >
+                {busyId === cancellingItem.appointment_id ? 'Cancelling...' : 'Confirm Cancellation'}
+              </button>
+            </div>
+          </div>
         )}
       </ModalDialog>
     </PortalLayout>

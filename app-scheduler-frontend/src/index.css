@@ -660,6 +660,39 @@ a:hover {
   gap: 14px;
 }
 
+.portal-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.portal-nav-link {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.portal-nav-link:hover {
+  color: var(--primary);
+  background: var(--surface-subtle);
+  text-decoration: none;
+}
+
+.portal-nav-link.active {
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-color: #c7d7f0;
+}
+
+.portal-nav-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .user-pill {
   text-align: right;
   font-size: 13px;
