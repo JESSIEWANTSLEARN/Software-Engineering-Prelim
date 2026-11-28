@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Symfony\Component\HttpFoundation\Response;
 
 class AuthController extends Controller
@@ -19,19 +20,25 @@ class AuthController extends Controller
 
     public function register(Request $request): JsonResponse
     {
+        if (is_string($request->input('email'))) {
+            $request->merge([
+                'email' => strtolower(trim($request->input('email'))),
+            ]);
+        }
+
         /** @var array{full_name: string, email: string, contact_number: string, password: string, barangay: string, sector_type: string} $validated */
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'string', 'email', 'max:120', 'unique:users,email'],
-            'contact_number' => ['required', 'string', 'max:20'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'contact_number' => ['required', 'string', 'max:20', 'regex:/^(09\d{9}|\+639\d{9})$/'],
+            'password' => ['required', 'string', Password::defaults(), 'confirmed'],
             'barangay' => ['required', 'string', 'max:80'],
             'sector_type' => ['required', 'string', Rule::in(User::SECTOR_TYPES)],
         ]);
 
         $user = User::query()->create([
             'full_name' => $validated['full_name'],
-            'email' => strtolower($validated['email']),
+            'email' => $validated['email'],
             'contact_number' => $validated['contact_number'],
             'password_hash' => $validated['password'],
             'barangay' => $validated['barangay'],
@@ -50,6 +57,12 @@ class AuthController extends Controller
 
     public function login(Request $request): JsonResponse
     {
+        if (is_string($request->input('email'))) {
+            $request->merge([
+                'email' => strtolower(trim($request->input('email'))),
+            ]);
+        }
+
         /** @var array{email: string, password: string, remember?: bool} $validated */
         $validated = $request->validate([
             'email' => ['required', 'string', 'email'],
@@ -59,7 +72,7 @@ class AuthController extends Controller
 
         $authenticated = Auth::attempt(
             [
-                'email' => strtolower($validated['email']),
+                'email' => $validated['email'],
                 'password' => $validated['password'],
             ],
             (bool) ($validated['remember'] ?? false),

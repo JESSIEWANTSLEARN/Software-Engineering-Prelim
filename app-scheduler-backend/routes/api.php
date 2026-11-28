@@ -7,18 +7,21 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\HealthServiceController;
 use App\Http\Controllers\Api\PortalController;
 use App\Http\Controllers\Api\StaffQueueController;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function (): void {
-    Route::post('/register', [AuthController::class, 'register']);
-    Route::post('/login', [AuthController::class, 'login']);
-    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::get('/csrf-cookie', static fn (): Response => response()->noContent());
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
     Route::get('/me', [AuthController::class, 'me']);
 });
 
 Route::get('/services', [HealthServiceController::class, 'index']);
 
 Route::middleware('auth')->group(function (): void {
+    Route::post('/auth/logout', [AuthController::class, 'logout']);
+
     // Resident endpoints
     Route::middleware('role:resident')->group(function (): void {
         Route::get('/resident/dashboard', [PortalController::class, 'residentDashboard']);
