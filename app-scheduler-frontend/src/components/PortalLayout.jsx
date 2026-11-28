@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import hainLogo from '../assets/hain-logo.png'
 import { ROLE_LABELS } from '../constants/cabuyao'
 import { useAuth } from '../context/useAuth'
+import { formatBarangay } from '../lib/format'
 
 export function PortalLayout({ children }) {
   const { user, logout } = useAuth()
@@ -47,7 +48,7 @@ export function PortalLayout({ children }) {
             <span className="badge badge-teal">{ROLE_LABELS[user.role] || user.role}</span>
             <div className="user-pill">
               <strong>{user.full_name}</strong>
-              <span>Brgy. {user.barangay}</span>
+              <span>{formatBarangay(user.barangay)}</span>
             </div>
             <button type="button" className="btn btn-outline" onClick={handleLogout}>
               <LogOut size={16} aria-hidden="true" />

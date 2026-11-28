@@ -23,7 +23,7 @@ import {
 } from '../constants/cabuyao'
 import { useAuth } from '../context/useAuth'
 import { apiRequest } from '../lib/api'
-import { formatLocalDate, isIsoDateString } from '../lib/format'
+import { formatBarangay, formatLocalDate, isIsoDateString } from '../lib/format'
 
 export function ResidentDashboard() {
   const { user } = useAuth()
@@ -51,6 +51,11 @@ export function ResidentDashboard() {
 
   // Printable slip modal state
   const [slipAppointment, setSlipAppointment] = useState(null)
+
+  // Cancellation confirmation & in-flight guard state
+  const [cancelTarget, setCancelTarget] = useState(null)
+  const [cancellingId, setCancellingId] = useState(null)
+  const [cancelError, setCancelError] = useState('')
 
   const isValidDate = isIsoDateString(selectedDate)
   const isPastDate = isValidDate && selectedDate < today
@@ -122,15 +127,24 @@ export function ResidentDashboard() {
     }
   }
 
-  async function handleCancelAppointment(appointmentId) {
+  async function handleConfirmCancel() {
+    if (!cancelTarget || cancellingId !== null) return
+    const appointmentId = cancelTarget.appointment_id
+    setCancellingId(appointmentId)
+    setCancelError('')
     setError('')
     setStatusMessage('')
     try {
       await apiRequest(`/api/appointments/${appointmentId}/cancel`, { method: 'PATCH' })
-      setStatusMessage('Appointment cancelled and daily slot released.')
+      setCancelTarget(null)
+      setStatusMessage(
+        `Appointment ${cancelTarget.reference_code} cancelled and daily slot released.`,
+      )
       setRefreshKey((k) => k + 1)
     } catch (err) {
-      setError(err.message || 'Unable to cancel appointment.')
+      setCancelError(err.message || 'Unable to cancel appointment.')
+    } finally {
+      setCancellingId(null)
     }
   }
 
@@ -380,7 +394,20 @@ export function ResidentDashboard() {
                           <div className="field-error" style={{ marginTop: 6 }}>
                             <strong>Missing required document(s):</strong>{' '}
                             {aid.missing_requirements.join(', ')}.
-                            {aid.staff_remarks ? ` Staff note: ${aid.staff_remarks}` : ''}
+                          </div>
+                        )}
+                        {aid.staff_remarks && (
+                          <div
+                            className={aid.aid_status === 'incomplete_docs' ? 'field-error' : ''}
+                            style={{
+                              marginTop: 6,
+                              color:
+                                aid.aid_status === 'incomplete_docs'
+                                  ? 'var(--danger)'
+                                  : 'var(--text-muted)',
+                            }}
+                          >
+                            <strong>Staff note:</strong> {aid.staff_remarks}
                           </div>
                         )}
                       </div>
@@ -399,9 +426,14 @@ export function ResidentDashboard() {
                       <button
                         type="button"
                         className="btn btn-danger-outline btn-sm"
-                        onClick={() => handleCancelAppointment(appt.appointment_id)}
+                        disabled={cancellingId === appt.appointment_id}
+                        onClick={() => {
+                          setCancelError('')
+                          setCancelTarget(appt)
+                        }}
                       >
-                        <XCircle size={15} aria-hidden="true" /> Cancel
+                        <XCircle size={15} aria-hidden="true" />{' '}
+                        {cancellingId === appt.appointment_id ? 'Cancelling...' : 'Cancel'}
                       </button>
                     )}
                   </div>
@@ -545,7 +577,7 @@ export function ResidentDashboard() {
               <div>
                 <dt>Barangay / Sector</dt>
                 <dd>
-                  Brgy. {user?.barangay} ({user?.sector_type?.replace('_', ' ')})
+                  {formatBarangay(user?.barangay)} ({user?.sector_type?.replace('_', ' ')})
                 </dd>
               </div>
               <div>
@@ -578,6 +610,52 @@ export function ResidentDashboard() {
               </button>
               <button type="button" className="btn btn-primary" onClick={() => window.print()}>
                 <Printer size={16} aria-hidden="true" /> Print Booking Slip
+              </button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
+
+      {/* Native <dialog> Confirm Appointment Cancellation */}
+      <ModalDialog
+        open={Boolean(cancelTarget)}
+        title="Cancel Appointment"
+        onClose={() => setCancelTarget(null)}
+      >
+        {cancelTarget && (
+          <div className="form-grid">
+            <p style={{ margin: 0, fontSize: 14 }}>
+              Cancel your <strong>{cancelTarget.service?.service_name}</strong> appointment (
+              <code>{cancelTarget.reference_code}</code>) on{' '}
+              <strong>{String(cancelTarget.appointment_date).slice(0, 10)}</strong>? Your daily slot
+              will be released immediately.
+            </p>
+
+            {cancelError && (
+              <div className="alert alert-danger" role="alert" style={{ marginBottom: 0 }}>
+                <AlertTriangle size={18} aria-hidden="true" />
+                <span>{cancelError}</span>
+              </div>
+            )}
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-outline"
+                autoFocus
+                onClick={() => setCancelTarget(null)}
+              >
+                Keep Appointment
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger-outline"
+                disabled={cancellingId === cancelTarget.appointment_id}
+                onClick={handleConfirmCancel}
+              >
+                {cancellingId === cancelTarget.appointment_id
+                  ? 'Cancelling...'
+                  : 'Confirm Cancellation'}
               </button>
             </div>
           </div>

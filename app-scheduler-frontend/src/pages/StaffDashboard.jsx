@@ -13,7 +13,7 @@ import { ModalDialog } from '../components/ModalDialog'
 import { PortalLayout } from '../components/PortalLayout'
 import { AID_STATUS_LABELS, APPOINTMENT_STATUS_LABELS } from '../constants/cabuyao'
 import { apiRequest } from '../lib/api'
-import { formatLocalDate, formatLocalTime, isIsoDateString } from '../lib/format'
+import { formatBarangay, formatLocalDate, formatLocalTime, isIsoDateString } from '../lib/format'
 
 const STAFF_QUEUE_LABELS = {
   '--label-2': '"Reference"',
@@ -264,7 +264,7 @@ export function StaffDashboard() {
                       <td>
                         <strong>{item.patient?.full_name}</strong>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                          Brgy. {item.patient?.barangay} · {item.patient?.sector_type?.replace('_', ' ')}
+                          {formatBarangay(item.patient?.barangay)} · {item.patient?.sector_type?.replace('_', ' ')}
                         </div>
                         {item.patient?.contact_number && (
                           <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
