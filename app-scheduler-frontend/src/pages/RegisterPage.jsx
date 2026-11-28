@@ -190,7 +190,7 @@ export function RegisterPage() {
               <div className="field">
                 <label htmlFor="contact_number">Contact Number</label>
                 <span id="reg-phone-hint" className="field-hint">
-                  Mobile number (e.g. 09171234567)
+                  PH mobile format: 09XXXXXXXXX or +639XXXXXXXXX
                 </span>
                 <input
                   id="contact_number"
@@ -200,6 +200,7 @@ export function RegisterPage() {
                   autoComplete="tel"
                   enterKeyHint="next"
                   maxLength={20}
+                  pattern="(09|\+639)\d{9}"
                   aria-invalid={fieldErrors.contact_number ? 'true' : undefined}
                   aria-describedby={
                     fieldErrors.contact_number
@@ -213,7 +214,7 @@ export function RegisterPage() {
                   required
                 />
                 <div id="reg-phone-error" className="error-msg">
-                  Please enter your contact phone number.
+                  Please enter a valid PH mobile number (09XXXXXXXXX or +639XXXXXXXXX).
                 </div>
                 {fieldErrors.contact_number && (
                   <div id="reg-phone-server-error" className="field-error">

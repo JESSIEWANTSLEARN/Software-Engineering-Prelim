@@ -130,6 +130,20 @@ export function StaffDashboard() {
     })
   }
 
+  function updateAidCheckbox(field, checked) {
+    setAidForm((prev) => {
+      const next = { ...prev, [field]: checked }
+      const allChecked =
+        next.has_valid_id && next.has_barangay_indigency && next.has_medical_abstract
+      if (allChecked && next.aid_status === 'incomplete_docs') {
+        next.aid_status = 'verified_approved'
+      } else if (!allChecked && next.aid_status === 'verified_approved') {
+        next.aid_status = 'incomplete_docs'
+      }
+      return next
+    })
+  }
+
   async function handleAidSubmit(event) {
     event.preventDefault()
     if (!editingAid) return
@@ -318,7 +332,11 @@ export function StaffDashboard() {
                           <button
                             type="button"
                             className="btn btn-success btn-sm"
-                            disabled={busyId === item.appointment_id || item.status === 'completed'}
+                            disabled={
+                              busyId === item.appointment_id ||
+                              item.status === 'completed' ||
+                              item.status === 'cancelled'
+                            }
                             onClick={() => handleStatusUpdate(item.appointment_id, 'completed')}
                           >
                             Completed
@@ -326,12 +344,16 @@ export function StaffDashboard() {
                           <button
                             type="button"
                             className="btn btn-danger-outline btn-sm"
-                            disabled={busyId === item.appointment_id || item.status === 'no_show'}
+                            disabled={
+                              busyId === item.appointment_id ||
+                              item.status === 'no_show' ||
+                              item.status === 'cancelled'
+                            }
                             onClick={() => handleStatusUpdate(item.appointment_id, 'no_show')}
                           >
                             No-Show
                           </button>
-                          {item.status !== 'confirmed' && (
+                          {item.status !== 'confirmed' && item.status !== 'cancelled' && (
                             <button
                               type="button"
                               className="btn btn-outline btn-sm"
@@ -341,18 +363,20 @@ export function StaffDashboard() {
                               <RotateCcw size={13} aria-hidden="true" /> Confirmed
                             </button>
                           )}
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            disabled={busyId === item.appointment_id}
-                            onClick={() => {
-                              setCancelError('')
-                              setCancellingItem(item)
-                            }}
-                          >
-                            <XCircle size={13} aria-hidden="true" /> Cancel
-                          </button>
-                          {aid && (
+                          {item.status !== 'cancelled' && (
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              disabled={busyId === item.appointment_id}
+                              onClick={() => {
+                                setCancelError('')
+                                setCancellingItem(item)
+                              }}
+                            >
+                              <XCircle size={13} aria-hidden="true" /> Cancel
+                            </button>
+                          )}
+                          {aid && item.status !== 'cancelled' && (
                             <button
                               type="button"
                               className="btn btn-outline btn-sm"
@@ -404,7 +428,7 @@ export function StaffDashboard() {
                   <input
                     type="checkbox"
                     checked={aidForm.has_valid_id}
-                    onChange={(e) => setAidForm((prev) => ({ ...prev, has_valid_id: e.target.checked }))}
+                    onChange={(e) => updateAidCheckbox('has_valid_id', e.target.checked)}
                   />
                   <span>Valid Government / Cabuyao Resident ID presented</span>
                 </label>
@@ -413,9 +437,7 @@ export function StaffDashboard() {
                   <input
                     type="checkbox"
                     checked={aidForm.has_barangay_indigency}
-                    onChange={(e) =>
-                      setAidForm((prev) => ({ ...prev, has_barangay_indigency: e.target.checked }))
-                    }
+                    onChange={(e) => updateAidCheckbox('has_barangay_indigency', e.target.checked)}
                   />
                   <span>Barangay Indigency Certificate presented</span>
                 </label>
@@ -424,9 +446,7 @@ export function StaffDashboard() {
                   <input
                     type="checkbox"
                     checked={aidForm.has_medical_abstract}
-                    onChange={(e) =>
-                      setAidForm((prev) => ({ ...prev, has_medical_abstract: e.target.checked }))
-                    }
+                    onChange={(e) => updateAidCheckbox('has_medical_abstract', e.target.checked)}
                   />
                   <span>Medical Abstract / Physician Prescription presented</span>
                 </label>
@@ -435,14 +455,38 @@ export function StaffDashboard() {
 
             <div className="field">
               <label htmlFor="aid-status">Verification Status</label>
+              <span id="aid-status-hint" className="field-hint">
+                All 3 documents must be checked to approve; at least 1 unchecked for Incomplete Docs.
+              </span>
               <select
                 id="aid-status"
+                aria-describedby="aid-status-hint"
                 value={aidForm.aid_status}
                 onChange={(e) => setAidForm((prev) => ({ ...prev, aid_status: e.target.value }))}
               >
                 <option value="pending_review">Pending Review</option>
-                <option value="verified_approved">Verified &amp; Approved</option>
-                <option value="incomplete_docs">Incomplete Docs</option>
+                <option
+                  value="verified_approved"
+                  disabled={
+                    !(
+                      aidForm.has_valid_id &&
+                      aidForm.has_barangay_indigency &&
+                      aidForm.has_medical_abstract
+                    )
+                  }
+                >
+                  Verified &amp; Approved
+                </option>
+                <option
+                  value="incomplete_docs"
+                  disabled={
+                    aidForm.has_valid_id &&
+                    aidForm.has_barangay_indigency &&
+                    aidForm.has_medical_abstract
+                  }
+                >
+                  Incomplete Docs
+                </option>
               </select>
             </div>
 

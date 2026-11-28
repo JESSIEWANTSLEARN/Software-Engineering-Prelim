@@ -23,15 +23,25 @@ import {
 } from '../constants/cabuyao'
 import { useAuth } from '../context/useAuth'
 import { apiRequest } from '../lib/api'
-import { formatBarangay, formatLocalDate, isIsoDateString } from '../lib/format'
+import {
+  addMonthsIsoDate,
+  formatBarangay,
+  formatManilaDate,
+  isIsoDateString,
+} from '../lib/format'
+
+function isAntiRabiesService(service) {
+  return Boolean(service?.service_name?.toLowerCase().includes('anti-rabies'))
+}
 
 export function ResidentDashboard() {
   const { user } = useAuth()
   const location = useLocation()
   const accessDenied = location.state?.accessDenied || ''
-  const today = formatLocalDate()
+  const today = formatManilaDate()
+  const maxBookingDate = addMonthsIsoDate(today, 6)
 
-  const [selectedDate, setSelectedDate] = useState(() => formatLocalDate())
+  const [selectedDate, setSelectedDate] = useState(() => formatManilaDate())
   const [category, setCategory] = useState('all')
   const [services, setServices] = useState([])
   const [dashboard, setDashboard] = useState(null)
@@ -59,6 +69,7 @@ export function ResidentDashboard() {
 
   const isValidDate = isIsoDateString(selectedDate)
   const isPastDate = isValidDate && selectedDate < today
+  const isBeyondBookingWindow = isValidDate && selectedDate > maxBookingDate
   const requestKey = `${selectedDate}|${refreshKey}`
   const loading = isValidDate && loadedKey !== requestKey
 
@@ -91,7 +102,7 @@ export function ResidentDashboard() {
 
   function openBookingModal(service) {
     setBookingService(service)
-    setUrgencyLevel(service.service_name.toLowerCase().includes('rabies') ? 'animal_bite_day0' : 'routine')
+    setUrgencyLevel(isAntiRabiesService(service) ? 'animal_bite_day0' : 'routine')
     setAssistanceType('diagnostic_fee_waiver')
     setPatientNotes('')
     setBookingError('')
@@ -103,10 +114,14 @@ export function ResidentDashboard() {
     setBookingError('')
     setSubmittingBooking(true)
     try {
+      const effectiveUrgency =
+        !isAntiRabiesService(bookingService) && urgencyLevel === 'animal_bite_day0'
+          ? 'routine'
+          : urgencyLevel
       const payload = {
         service_id: bookingService.service_id,
         appointment_date: selectedDate,
-        urgency_level: urgencyLevel,
+        urgency_level: effectiveUrgency,
         patient_notes: patientNotes || null,
         ...(bookingService.service_category === 'medical_aid' ? { assistance_type: assistanceType } : {}),
       }
@@ -151,8 +166,14 @@ export function ResidentDashboard() {
   const filteredServices =
     category === 'all' ? services : services.filter((item) => item.service_category === category)
 
+  const availableUrgencyOptions = isAntiRabiesService(bookingService)
+    ? URGENCY_OPTIONS
+    : URGENCY_OPTIONS.filter((item) => item.value !== 'animal_bite_day0')
+  const effectiveUrgencyLevel = availableUrgencyOptions.some((item) => item.value === urgencyLevel)
+    ? urgencyLevel
+    : 'routine'
   const selectedUrgencyPoints =
-    URGENCY_OPTIONS.find((item) => item.value === urgencyLevel)?.points ?? 10
+    availableUrgencyOptions.find((item) => item.value === effectiveUrgencyLevel)?.points ?? 10
   const previewScore = selectedUrgencyPoints + (user?.sector_weight ?? 0)
   const appointments = dashboard?.appointments || []
 
@@ -199,6 +220,7 @@ export function ResidentDashboard() {
               id="slot-date"
               type="date"
               min={today}
+              max={maxBookingDate}
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
             />
@@ -307,15 +329,17 @@ export function ResidentDashboard() {
                 <button
                   type="button"
                   className="btn btn-primary btn-full"
-                  disabled={isFull || isPastDate}
+                  disabled={isFull || isPastDate || isBeyondBookingWindow}
                   onClick={() => openBookingModal(service)}
                 >
                   <CalendarPlus size={16} aria-hidden="true" />
                   {isPastDate
                     ? 'Past date (cannot book)'
-                    : isFull
-                      ? 'Daily capacity reached'
-                      : `Book for ${selectedDate}`}
+                    : isBeyondBookingWindow
+                      ? 'Beyond 6-month booking window'
+                      : isFull
+                        ? 'Daily capacity reached'
+                        : `Book for ${selectedDate}`}
                 </button>
               </article>
             )
@@ -473,12 +497,12 @@ export function ResidentDashboard() {
                 Clinical Urgency Level (W_urgency)
               </legend>
               <div className="form-grid" style={{ gap: 8 }}>
-                {URGENCY_OPTIONS.map((option) => (
+                {availableUrgencyOptions.map((option) => (
                   <button
                     key={option.value}
                     type="button"
-                    aria-pressed={urgencyLevel === option.value}
-                    className={`sector-option ${urgencyLevel === option.value ? 'active' : ''}`}
+                    aria-pressed={effectiveUrgencyLevel === option.value}
+                    className={`sector-option ${effectiveUrgencyLevel === option.value ? 'active' : ''}`}
                     onClick={() => setUrgencyLevel(option.value)}
                   >
                     <div className="sector-option-title">
