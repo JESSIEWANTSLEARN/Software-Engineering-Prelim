@@ -12,7 +12,7 @@
 This web system replaces manual walk-in logbooks for Cabuyao community healthcare services (**Digital X-Ray, Ultrasound, CT Scan, Mammogram, Anti-Rabies Vaccination, Routine Immunization, and Medical & Financial Assistance**) with:
 
 1. **Real-Time Remaining-Slot Visibility & Daily Capacity Enforcement** — prevents overbooking inside a transactional capacity check (`Remaining Slots = daily_capacity - active_booked`).
-2. **Deterministic Priority-Index Engine (SO 2)** — ranks the daily clinic queue automatically by clinical urgency and vulnerable-sector status, with a strict FIFO tie-breaker (`ORDER BY priority_score DESC, created_at ASC`).
+2. **Deterministic Priority-Index Engine (SO 2)** — ranks the daily clinic queue automatically by clinical urgency and vulnerable-sector status, with a strict FIFO tie-breaker (`ORDER BY priority_score DESC, created_at ASC, appointment_id ASC`).
 3. **Role-Based Portals (RBAC)** — separate dashboards for **Residents/Patients**, **Health Center Staff**, and **System Administrators**.
 4. **Medical Assistance Requirement Checklist Tracking** — staff verify physical documents (**Valid ID**, **Barangay Indigency Certificate**, **Medical Abstract / Prescription**) and residents immediately see missing-document feedback.
 5. **Printable Booking Slips & Utilization Summary Reports** — unique `HAIN-YYYY-XXXX` booking slips for residents and filterable date-range utilization reports (`Total Booked`, `Completed`, `No-Show`, `Confirmed` in the UI; API also returns `Cancelled`) for administrators.
@@ -22,13 +22,13 @@ This web system replaces manual walk-in logbooks for Cabuyao community healthcar
 ## Core Scheduling Logic
 
 ### 1. Daily Slot Capacity Cap
-Before confirming a booking on `appointment_date`:
+Before confirming a booking on `appointment_date` (within `today` to `today + 6 months`, `Asia/Manila`):
 
 ```text
 Remaining Slots = daily_capacity - Booked Count (status != 'cancelled')
 ```
 
-- If `Remaining Slots > 0`: booking is accepted with a unique `HAIN-YYYY-XXXX` reference code.
+- If `Remaining Slots > 0`: booking is accepted with a unique `HAIN-YYYY-XXXX` reference code (derived from `appointment_id`).
 - If `Remaining Slots == 0`: booking is rejected (`422`) with `"Daily capacity reached for selected date"`.
 
 ### 2. Deterministic Priority-Index Scoring
@@ -38,13 +38,13 @@ P_score = W_urgency + W_sector
 
 | Factor | Category | Weight |
 | --- | --- | --- |
-| **Clinical Urgency (`W_urgency`)** | Animal Bite / Day-0 PEP (`animal_bite_day0`) | `+40` |
+| **Clinical Urgency (`W_urgency`)** | Animal Bite / Day-0 PEP (`animal_bite_day0`, Anti-Rabies Vaccination only) | `+40` |
 | | Urgent Physician Referral (`urgent_referral`) | `+25` |
 | | Routine Diagnostic / Follow-Up (`routine`) | `+10` |
 | **Vulnerable Sector (`W_sector`)** | Senior Citizen (60+), PWD, or Pregnant (`senior_citizen`, `pwd`, `pregnant`) | `+20` |
 | | Regular Resident (`regular`) | `+0` |
 
-Queue ordering: `ORDER BY priority_score DESC, created_at ASC` (FIFO tie-breaker).
+Queue ordering: `ORDER BY priority_score DESC, created_at ASC, appointment_id ASC` (FIFO tie-breaker).
 
 ---
 
@@ -53,7 +53,7 @@ Queue ordering: `ORDER BY priority_score DESC, created_at ASC` (FIFO tie-breaker
 | Layer | Technology | Directory |
 | --- | --- | --- |
 | **Frontend** | React 19, Vite 8, React Router 7, Lucide Icons, Modern Web Guidance (`<dialog>`, `<progress>`, `:user-invalid`, `@container`) | `app-scheduler-frontend/` |
-| **Backend API** | Laravel 13, PHP 8.4, Session Auth + Role Middleware (`EnsureUserHasRole`) | `app-scheduler-backend/` |
+| **Backend API** | Laravel 13, PHP 8.4, Session Auth + CSRF (`PreventRequestForgery`) + Role Middleware (`EnsureUserHasRole`) | `app-scheduler-backend/` |
 | **Database** | MySQL 8.0 (4-table 3NF schema; SQLite supported for zero-config automated tests) | `database/schema.sql` & `app-scheduler-backend/database/migrations/` |
 | **Quality & Testing** | Pest 5 (Feature & Unit), Larastan / PHPStan (Level 7), Laravel Pint, ESLint | `app-scheduler-backend/tests/` |
 
@@ -116,7 +116,7 @@ cd app-scheduler-frontend
 npm install
 npm run dev
 ```
-Open **`http://localhost:5173`** in your browser. Vite automatically proxies `/api/*` requests to `http://127.0.0.1:8000`.
+Open **`http://localhost:5173`** in your browser. Vite automatically proxies `/api/*` requests to `http://127.0.0.1:8000` (or set `VITE_API_BASE_URL` for non-proxied deployments).
 
 ---
 
@@ -135,7 +135,7 @@ All seeded accounts share the password **`Password123!`** (also available as 1-c
 
 ## Automated Verification & Quality Gates
 
-All **6 CSP109 Verification Test Cases** are verified across the backend Pest 5 suite (`php artisan test`), with frontend UI checks verified manually (no frontend test runner is configured):
+All **6 CSP109 Verification Test Cases** plus **19 backend regression/security/RBAC tests** (`tests/Feature/AuditFixesAndCoverageTest.php`) are verified in the Pest 5 suite (`php artisan test`), with frontend UI checks verified manually (no frontend test runner is configured):
 
 | Test ID | Module | Verification | Status |
 | --- | --- | --- | --- |
@@ -148,7 +148,7 @@ All **6 CSP109 Verification Test Cases** are verified across the backend Pest 5 
 
 ### Run Verification Commands
 ```powershell
-# Backend formatting, static analysis (Larastan Level 7), and Pest 5 suite (14 tests / 95 assertions)
+# Backend formatting, static analysis (Larastan Level 7), and Pest 5 suite (31 tests / 310 assertions)
 cd app-scheduler-backend
 vendor\bin\pint --test
 vendor\bin\phpstan analyse

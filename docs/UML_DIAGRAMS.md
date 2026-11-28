@@ -56,30 +56,44 @@ sequenceDiagram
     participant DB as MySQL / SQLite (4 Tables)
 
     Resident->>UI: Select service, date, urgency, optional notes & assistanceType
-    UI->>API: POST /api/appointments
-    API->>Svc: book(patient, service, date, urgency, notes, assistanceType)
-    Svc->>DB: Lock health_service row (FOR UPDATE)
-    alt Service Inactive (!is_active)
-        Svc-->>API: throw InvalidArgumentException
-        API-->>UI: 422 "Selected health service is currently inactive."
-        UI-->>Resident: Display booking error banner
-    else Service Active
-        Svc->>DB: Count active bookings (status != 'cancelled')
-        alt Remaining Slots <= 0
-            Svc-->>API: throw DailyCapacityReachedException
-            API-->>UI: 422 "Daily capacity reached for selected date"
-            UI-->>Resident: Display capacity error banner
-        else Remaining Slots > 0
-            Svc->>Prio: calculate(urgency_level, sector_type)
-            Prio-->>Svc: P_score = W_urgency + W_sector
-            Svc->>DB: Generate unique HAIN-YYYY-XXXX & INSERT appointment
-            opt service_category == 'medical_aid' or assistanceType != null
-                Svc->>DB: INSERT medical_aid_request (pending_review)
+    UI->>API: POST /api/appointments (with X-XSRF-TOKEN)
+    API->>API: Validate booking window (today..+6 months, Asia/Manila)
+    alt Date outside booking window
+        API-->>UI: 422 Validation Error
+        UI-->>Resident: Display date error
+    else Valid booking window
+        API->>Svc: book(patient, service, date, urgency, notes, assistanceType)
+        Svc->>DB: Begin 3-attempt transaction & lock health_service (FOR UPDATE)
+        alt Service Inactive (!is_active)
+            Svc-->>API: throw InvalidArgumentException
+            API-->>UI: 422 "Selected health service is currently inactive."
+            UI-->>Resident: Display booking error banner
+        else animal_bite_day0 on non-Anti-Rabies service
+            Svc-->>API: throw ValidationException
+            API-->>UI: 422 "Day-0 Animal Bite urgency is only applicable to Anti-Rabies Vaccination."
+            UI-->>Resident: Display booking error banner
+        else Duplicate active booking (same patient, service, date)
+            Svc-->>API: throw ValidationException
+            API-->>UI: 422 "You already have an active appointment for this service on the selected date."
+            UI-->>Resident: Display booking error banner
+        else Eligible to book
+            Svc->>DB: Count active bookings (status != 'cancelled')
+            alt Remaining Slots <= 0
+                Svc-->>API: throw DailyCapacityReachedException
+                API-->>UI: 422 "Daily capacity reached for selected date"
+                UI-->>Resident: Display capacity error banner
+            else Remaining Slots > 0
+                Svc->>Prio: calculate(urgency_level, sector_type)
+                Prio-->>Svc: P_score = W_urgency + W_sector
+                Svc->>DB: INSERT appointment & derive HAIN-YYYY-XXXX from appointment_id
+                opt service_category == 'medical_aid' or assistanceType != null
+                    Svc->>DB: INSERT medical_aid_request (pending_review)
+                end
+                DB-->>Svc: Saved Appointment
+                Svc-->>API: Appointment with relations
+                API-->>UI: 201 Created
+                UI-->>Resident: Open Printable Booking Slip modal
             end
-            DB-->>Svc: Saved Appointment
-            Svc-->>API: Appointment with relations
-            API-->>UI: 201 Created
-            UI-->>Resident: Open Printable Booking Slip modal
         end
     end
 ```
@@ -89,26 +103,32 @@ sequenceDiagram
 ```mermaid
 flowchart TD
     Start([Start Daily Clinic Intake]) --> Load["Staff/Admin loads GET /api/staff/queue?date=YYYY-MM-DD"]
-    Load --> Sort["DB sorts ORDER BY priority_score DESC, created_at ASC"]
+    Load --> Sort["DB sorts ORDER BY priority_score DESC, created_at ASC, appointment_id ASC"]
     Sort --> Select["Select queued appointment"]
     Select --> Action{Staff Action?}
 
-    Action -- "Update Disposition" --> Disp["PATCH /api/staff/appointments/{appointment}/status"]
-    Disp --> DispVal{New Status}
+    Action -- "Update Disposition" --> Disp["PATCH /api/staff/appointments/{appointment}/status (locked)"]
+    Disp --> IsCancelled{Current status == cancelled?}
+    IsCancelled -- "Yes (reopen attempt)" --> RejectReopen["422 Cancelled appointments cannot be reopened"]
+    IsCancelled -- No --> DispVal{New Status}
     DispVal -- confirmed --> SetConfirmed["Revert / keep confirmed"]
     DispVal -- completed --> SetCompleted["Mark completed"]
     DispVal -- no_show --> SetNoShow["Mark no_show"]
     DispVal -- cancelled --> SetCancelled["Mark cancelled (frees slot)"]
-    SetConfirmed --> End([Refresh Queue, Resident Dashboard & Utilization Logs])
+    RejectReopen --> End([Refresh Queue, Resident Dashboard & Utilization Logs])
+    SetConfirmed --> End
     SetCompleted --> End
     SetNoShow --> End
     SetCancelled --> End
 
     Action -- "Verify Medical Aid (if medical_aid_request exists)" --> CheckDocs["Verify 3-item physical checklist (ID, Indigency, Abstract) + optional staff_remarks"]
-    CheckDocs --> AidChoice{Verification Status}
+    CheckDocs --> AidGuard{"Parent cancelled OR contradictory status?"}
+    AidGuard -- "Yes (cancelled / approved with missing docs / incomplete with all 3 checked)" --> RejectAid["422 Validation / Cancelled Guard"]
+    AidGuard -- No --> AidChoice{Verification Status}
     AidChoice -- pending_review --> SavePending["PATCH /api/staff/medical-aid/{medicalAidRequest} = pending_review"]
     AidChoice -- incomplete_docs --> SaveIncomplete["PATCH /api/staff/medical-aid/{medicalAidRequest} = incomplete_docs"]
     AidChoice -- verified_approved --> SaveVerified["PATCH /api/staff/medical-aid/{medicalAidRequest} = verified_approved"]
+    RejectAid --> End
     SavePending --> End
     SaveIncomplete --> End
     SaveVerified --> End
@@ -152,7 +172,7 @@ classDiagram
         +string reference_code
         +int patient_id
         +int service_id
-        +date appointment_date
+        +CarbonImmutable appointment_date
         +string urgency_level
         +int priority_score
         +string patient_notes
@@ -187,7 +207,6 @@ classDiagram
 
     class AppointmentBookingService {
         +book(patient, service, date, urgency, notes, assistanceType) Appointment
-        -generateReferenceCode(appointmentDate) string
     }
 
     User "1" --> "0..*" Appointment : books
