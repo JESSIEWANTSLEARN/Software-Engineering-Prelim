@@ -346,6 +346,10 @@ export function RegisterPage() {
           <p style={{ marginTop: 18, fontSize: 13, textAlign: 'center', color: 'var(--text-muted)' }}>
             Already have an account? <Link to="/login">Sign in</Link>
           </p>
+
+          <p className="faq-login-help">
+            Need assistance? <Link to="/faq">Visit Help & FAQ</Link>
+          </p>
         </div>
       </section>
     </div>

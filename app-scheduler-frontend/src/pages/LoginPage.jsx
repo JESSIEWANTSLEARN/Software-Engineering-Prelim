@@ -198,6 +198,10 @@ export function LoginPage() {
             New Cabuyao resident? <Link to="/register">Create a Resident Account</Link>
           </p>
 
+          <p className="faq-login-help">
+            Need assistance? <Link to="/faq">Visit Help & FAQ</Link>
+          </p>
+
           <div className="demo-box">
             <div className="demo-box-title">Quick-Fill Demo Accounts (Password: Password123!)</div>
             <div className="demo-grid">

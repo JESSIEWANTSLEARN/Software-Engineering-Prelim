@@ -20,6 +20,9 @@ const ResidentDashboard = lazy(() =>
 const StaffDashboard = lazy(() =>
   import('./pages/StaffDashboard').then((m) => ({ default: m.StaffDashboard })),
 )
+const FAQPage = lazy(() =>
+  import('./pages/FAQPage').then((m) => ({ default: m.FAQPage })),
+)
 
 function HomeRedirect() {
   const { user, loading } = useAuth()
@@ -41,6 +44,7 @@ export default function App() {
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/faq" element={<FAQPage />} />
             <Route
               path="/resident"
               element={
