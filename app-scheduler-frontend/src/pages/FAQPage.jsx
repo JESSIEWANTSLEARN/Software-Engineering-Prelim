@@ -7,13 +7,14 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
-
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-
+import cabuyaoHospital from '../assets/cabuyao-hospital.jpg'
 import { FAQAccordion } from '../components/FAQAccordion'
-import hainLogo from '../assets/hain-logo.png'
+import { PublicPageShell } from '../components/PublicPageShell'
+import { ROLE_HOME } from '../constants/cabuyao'
 import { FAQ_CATEGORIES } from '../constants/faqData'
+import { useAuth } from '../context/useAuth'
 
 // Icons are mapped locally instead of dynamically importing packages.
 const CATEGORY_ICONS = {
@@ -25,27 +26,23 @@ const CATEGORY_ICONS = {
 }
 
 export function FAQPage() {
+  const { user, loading } = useAuth()
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
+
+  const dashboardPath = user ? ROLE_HOME[user.role] || '/resident' : '/login'
 
   // Filter questions based on the search text and selected category.
   const filteredCategories = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
 
-    return FAQ_CATEGORIES
-      .filter(
-        (category) =>
-          selectedCategory === 'all' ||
-          category.id === selectedCategory,
-      )
+    return FAQ_CATEGORIES.filter(
+      (category) => selectedCategory === 'all' || category.id === selectedCategory,
+    )
       .map((category) => ({
         ...category,
         questions: category.questions.filter((item) => {
-          const searchableText = [
-            category.label,
-            item.question,
-            item.answer,
-          ]
+          const searchableText = [category.label, item.question, item.answer]
             .join(' ')
             .toLowerCase()
 
@@ -76,53 +73,46 @@ export function FAQPage() {
     setSelectedCategory('all')
   }
 
+  const navActions = loading ? (
+    <span className="civic-nav-loading" aria-live="polite">
+      Checking session...
+    </span>
+  ) : user ? (
+    <Link to={dashboardPath} className="civic-nav-pill active">
+      Back to Dashboard
+    </Link>
+  ) : (
+    <>
+      <Link to="/login" className="civic-nav-pill">
+        Sign In
+      </Link>
+      <Link to="/register" className="civic-nav-pill active">
+        Create Account
+      </Link>
+    </>
+  )
+
   return (
-    <div className="faq-page">
-      {/* =========================================
-          PUBLIC NAVIGATION
-      ========================================== */}
-      <header className="faq-topbar">
-        <Link
-          to="/login"
-          className="faq-brand"
-          aria-label="Cabuyao HAIN Center home"
-        >
-          <div className="faq-brand-logo">
-            <img
-              src={hainLogo}
-              alt="HAIN Center logo"
-              width="162"
-              height="104"
-            />
-          </div>
-
-          <div className="faq-brand-text">
-            <strong>Cabuyao HAIN Center</strong>
-            <span>I.H.E.L.P. Community Health Services</span>
-          </div>
-        </Link>
-
-        <nav className="faq-header-actions" aria-label="Public navigation">
-          <Link to="/login" className="faq-nav-link">
-            Sign In
-          </Link>
-
-          <Link
-            to="/register"
-            className="btn btn-primary faq-register-link"
-          >
-            Create Account
-          </Link>
-        </nav>
-      </header>
-
-      {/* =========================================
-          MAIN FAQ CONTENT
-      ========================================== */}
-      <main className="faq-main">
-
+    <PublicPageShell
+      title="Help & FAQ · Cabuyao HAIN Center"
+      mainId="faq-main-content"
+      skipLabel="Skip to main content"
+      brandTo={dashboardPath}
+      navActions={navActions}
+      pageClassName="faq-page"
+      mainClassName="faq-main"
+    >
         {/* HERO AND SEARCH */}
         <section className="faq-hero">
+          <img
+            src={cabuyaoHospital}
+            alt=""
+            width="335"
+            height="597"
+            fetchPriority="high"
+            className="faq-hero-img"
+          />
+          <div className="faq-hero-scrim" aria-hidden="true" />
           <div className="faq-hero-content">
             <span className="faq-eyebrow">
               <CircleHelp size={15} aria-hidden="true" />
@@ -132,18 +122,13 @@ export function FAQPage() {
             <h1>How can we help you?</h1>
 
             <p>
-              Find answers to common questions about appointments,
-              daily service availability, priority queues, and
-              medical assistance requirements.
+              Find answers to common questions about appointments, daily service availability,
+              priority queues, and medical assistance requirements.
             </p>
 
             {/* SEARCH BAR */}
-            <div className="faq-search">
-              <Search
-                size={20}
-                className="faq-search-icon"
-                aria-hidden="true"
-              />
+            <search className="faq-search">
+              <Search size={20} className="faq-search-icon" aria-hidden="true" />
 
               <input
                 id="faq-search"
@@ -162,14 +147,13 @@ export function FAQPage() {
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear search"
                 >
-                  <X size={18} />
+                  <X size={18} aria-hidden="true" />
                 </button>
               )}
-            </div>
+            </search>
 
             <span id="faq-search-hint" className="faq-search-hint">
-              Search for topics such as booking, priority scores,
-              or required documents.
+              Search for topics such as booking, priority scores, or required documents.
             </span>
           </div>
         </section>
@@ -191,9 +175,7 @@ export function FAQPage() {
             {/* ALL QUESTIONS BUTTON */}
             <button
               type="button"
-              className={`faq-category-button ${
-                selectedCategory === 'all' ? 'active' : ''
-              }`}
+              className={`faq-category-button ${selectedCategory === 'all' ? 'active' : ''}`}
               aria-pressed={selectedCategory === 'all'}
               onClick={() => handleCategoryChange('all')}
             >
@@ -209,8 +191,7 @@ export function FAQPage() {
 
             {/* CATEGORY BUTTONS */}
             {FAQ_CATEGORIES.map((category) => {
-              const Icon =
-                CATEGORY_ICONS[category.icon] || CircleHelp
+              const Icon = CATEGORY_ICONS[category.icon] || CircleHelp
 
               return (
                 <button
@@ -228,9 +209,7 @@ export function FAQPage() {
 
                   <span className="faq-category-details">
                     <strong>{category.label}</strong>
-                    <small>
-                      {category.questions.length} questions
-                    </small>
+                    <small>{category.questions.length} questions</small>
                   </span>
                 </button>
               )
@@ -243,9 +222,7 @@ export function FAQPage() {
           <div className="faq-section-heading faq-results-heading">
             <div>
               <h2>Frequently Asked Questions</h2>
-              <p>
-                Find helpful information about using the HAIN Center portal.
-              </p>
+              <p>Find helpful information about using the HAIN Center portal.</p>
             </div>
 
             <span className="faq-result-count">
@@ -254,19 +231,14 @@ export function FAQPage() {
           </div>
 
           {/* LIVE SEARCH RESULT ANNOUNCEMENT */}
-          <p
-            className="visually-hidden"
-            role="status"
-            aria-live="polite"
-          >
+          <p className="visually-hidden" role="status" aria-live="polite">
             {resultCount} matching questions found.
           </p>
 
           {filteredCategories.length > 0 ? (
             <div className="faq-sections">
               {filteredCategories.map((category) => {
-                const Icon =
-                  CATEGORY_ICONS[category.icon] || CircleHelp
+                const Icon = CATEGORY_ICONS[category.icon] || CircleHelp
 
                 return (
                   <section
@@ -280,15 +252,11 @@ export function FAQPage() {
                       </span>
 
                       <div>
-                        <h3 id={`faq-heading-${category.id}`}>
-                          {category.label}
-                        </h3>
+                        <h3 id={`faq-heading-${category.id}`}>{category.label}</h3>
 
                         <span>
                           {category.questions.length}{' '}
-                          {category.questions.length === 1
-                            ? 'question'
-                            : 'questions'}
+                          {category.questions.length === 1 ? 'question' : 'questions'}
                         </span>
                       </div>
                     </div>
@@ -306,16 +274,11 @@ export function FAQPage() {
               <h3>No matching questions found</h3>
 
               <p>
-                We could not find an answer matching
-                "{searchQuery}" in this category.
+                We could not find an answer matching &ldquo;{searchQuery}&rdquo; in this category.
                 Try another keyword or browse all questions.
               </p>
 
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleClearSearch}
-              >
+              <button type="button" className="btn btn-primary" onClick={handleClearSearch}>
                 View All Questions
               </button>
             </div>
@@ -332,35 +295,15 @@ export function FAQPage() {
             <h2>Still need assistance?</h2>
 
             <p>
-              For concerns that are not covered in this Help Center,
-              approach the appropriate HAIN Center personnel through
-              the facility's official channels.
+              For concerns that are not covered in this Help Center, approach the appropriate HAIN
+              Center personnel through the facility&apos;s official channels.
             </p>
           </div>
 
-          <Link to="/login" className="faq-assistance-link">
-            Return to Portal
+          <Link to={dashboardPath} className="faq-assistance-link">
+            {!loading && user ? 'Return to Dashboard' : 'Return to Portal'}
           </Link>
         </section>
-
-      </main>
-
-      {/* =========================================
-          FOOTER
-      ========================================== */}
-      <footer className="faq-footer">
-        <p>
-          <strong>Cabuyao HAIN Center</strong>
-        </p>
-
-        <p>
-          CSP109 Software Engineering 1 · Group 11 · University of Cabuyao
-        </p>
-
-        <span>
-          Community Health Appointment Scheduling System
-        </span>
-      </footer>
-    </div>
+    </PublicPageShell>
   )
 }

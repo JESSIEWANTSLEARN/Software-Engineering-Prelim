@@ -11,6 +11,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import hainLogo from '../assets/hain-logo.png'
+import { FacilityBanner } from '../components/FacilityBanner'
 import { ModalDialog } from '../components/ModalDialog'
 import { PortalLayout } from '../components/PortalLayout'
 import { CATEGORY_LABELS } from '../constants/cabuyao'
@@ -181,7 +182,7 @@ export function AdminDashboard() {
   const canPrintReport = Boolean(activeReport) && !loadingReport && !rangeValidationMessage
 
   return (
-    <PortalLayout>
+    <PortalLayout title="Admin Console · Cabuyao HAIN Center">
       {accessDenied && (
         <div className="alert alert-warning no-print" role="alert">
           <ShieldAlert size={18} aria-hidden="true" />
@@ -189,18 +190,17 @@ export function AdminDashboard() {
         </div>
       )}
 
-      <div className="page-header no-print">
-        <div>
-          <h1>Admin Capacity &amp; Utilization Console</h1>
-          <p>
-            Manage HAIN Center health services, adjust daily slot caps, and print date-range
-            utilization reports.
-          </p>
-        </div>
-        <button type="button" className="btn btn-primary" onClick={openCreateDialog}>
-          <Plus size={16} aria-hidden="true" /> Add Health Service
-        </button>
-      </div>
+      <FacilityBanner
+        eyebrow="SYSTEM ADMINISTRATION · CABUYAO HAIN CENTER"
+        title="Admin Capacity & Utilization Console"
+        description="Manage HAIN Center health services, adjust daily slot caps, and print date-range utilization reports."
+        label="Admin capacity and utilization overview"
+        controls={
+          <button type="button" className="btn btn-primary btn-full" onClick={openCreateDialog}>
+            <Plus size={16} aria-hidden="true" /> Add Health Service
+          </button>
+        }
+      />
 
       {feedback && (
         <div className="alert alert-success no-print" role="status">
@@ -461,6 +461,7 @@ export function AdminDashboard() {
             <label htmlFor="svc-name">Service Name</label>
             <input
               id="svc-name"
+              type="text"
               required
               maxLength={100}
               value={serviceForm.service_name}

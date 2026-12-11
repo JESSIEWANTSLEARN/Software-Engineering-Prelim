@@ -80,6 +80,12 @@ export const ASSISTANCE_OPTIONS = [
   { value: 'hospital_bill_aid', label: 'Hospital Bill Aid' },
 ]
 
+export const SECTOR_LABELS = Object.fromEntries(SECTOR_OPTIONS.map((o) => [o.value, o.label]))
+
+export const URGENCY_LABELS = Object.fromEntries(URGENCY_OPTIONS.map((o) => [o.value, o.label]))
+
+export const ASSISTANCE_LABELS = Object.fromEntries(ASSISTANCE_OPTIONS.map((o) => [o.value, o.label]))
+
 export const AID_STATUS_LABELS = {
   pending_review: 'Pending Review',
   verified_approved: 'Verified & Approved',

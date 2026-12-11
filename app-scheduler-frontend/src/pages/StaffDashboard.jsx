@@ -4,14 +4,20 @@ import {
   ClipboardCheck,
   ClipboardList,
   RotateCcw,
-  ShieldCheck,
   XCircle,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { FacilityBanner } from '../components/FacilityBanner'
 import { ModalDialog } from '../components/ModalDialog'
 import { PortalLayout } from '../components/PortalLayout'
-import { AID_STATUS_LABELS, APPOINTMENT_STATUS_LABELS } from '../constants/cabuyao'
+import {
+  AID_STATUS_LABELS,
+  APPOINTMENT_STATUS_LABELS,
+  ASSISTANCE_LABELS,
+  SECTOR_LABELS,
+  URGENCY_LABELS,
+} from '../constants/cabuyao'
 import { apiRequest } from '../lib/api'
 import { formatBarangay, formatLocalDate, formatLocalTime, isIsoDateString } from '../lib/format'
 
@@ -28,6 +34,7 @@ export function StaffDashboard() {
   const accessDenied = location.state?.accessDenied || ''
 
   const [selectedDate, setSelectedDate] = useState(() => formatLocalDate())
+  const [queueFilter, setQueueFilter] = useState('all')
   const [queueData, setQueueData] = useState(null)
   const [loadedKey, setLoadedKey] = useState('')
   const [error, setError] = useState('')
@@ -164,8 +171,22 @@ export function StaffDashboard() {
     }
   }
 
+  const queue = queueData?.queue || []
+  const confirmedCount = queue.filter((item) => item.status === 'confirmed').length
+  const completedCount = queue.filter((item) => item.status === 'completed').length
+  const aidReviewCount = queue.filter(
+    (item) => item.medical_aid_request && item.medical_aid_request.aid_status !== 'verified_approved',
+  ).length
+  const filteredQueue = queue.filter((item) => {
+    if (queueFilter === 'confirmed') return item.status === 'confirmed'
+    if (queueFilter === 'completed') return item.status === 'completed'
+    if (queueFilter === 'no_show') return item.status === 'no_show'
+    if (queueFilter === 'medical_aid') return Boolean(item.medical_aid_request)
+    return true
+  })
+
   return (
-    <PortalLayout>
+    <PortalLayout title="Health Staff Queue · Cabuyao HAIN Center">
       {accessDenied && (
         <div className="alert alert-warning" role="alert">
           <AlertTriangle size={18} aria-hidden="true" />
@@ -180,32 +201,45 @@ export function StaffDashboard() {
         </div>
       )}
 
-      <div className="page-header">
-        <div>
-          <h1>Health Staff Priority Queue</h1>
-          <p>
-            Ordered automatically by <code>priority_score DESC, created_at ASC</code> (clinical
-            urgency + vulnerable sector weight + FIFO tie-breaker).
-          </p>
-        </div>
+      <FacilityBanner
+        eyebrow="HEALTH STAFF PORTAL · CABUYAO HAIN CENTER"
+        title="Health Staff Priority Queue"
+        description="Ordered by Priority-Index score (Day-0 Bite +40, Urgent +25, Routine +10, Senior/PWD/Pregnant +20), then FIFO booking time."
+        label="Health staff priority queue overview"
+        controls={
+          <div className="field">
+            <label htmlFor="queue-date">Queue Date</label>
+            <input
+              id="queue-date"
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+            />
+          </div>
+        }
+      />
 
-        <div className="field" style={{ minWidth: 185 }}>
-          <label htmlFor="queue-date">Queue Date</label>
-          <input
-            id="queue-date"
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-          />
+      <div className="kpi-grid">
+        <div className="card">
+          <div className="kpi-label">Total Queued</div>
+          <div className="kpi-value">{queueData?.total_in_queue ?? 0}</div>
+          <div className="kpi-sub">Active slots on {selectedDate}</div>
         </div>
-      </div>
-
-      <div className="alert alert-info">
-        <ShieldCheck size={18} aria-hidden="true" />
-        <span>
-          <strong>Priority-Index Formula (SO 2):</strong> Animal Bite Day-0 (+40) · Urgent Referral
-          (+25) · Routine (+10) + Senior / PWD / Pregnant (+20).
-        </span>
+        <div className="card">
+          <div className="kpi-label">Confirmed (Waiting)</div>
+          <div className="kpi-value">{confirmedCount}</div>
+          <div className="kpi-sub">Pending disposition</div>
+        </div>
+        <div className="card">
+          <div className="kpi-label">Completed</div>
+          <div className="kpi-value">{completedCount}</div>
+          <div className="kpi-sub">Served on {selectedDate}</div>
+        </div>
+        <div className="card">
+          <div className="kpi-label">Aid Docs To Verify</div>
+          <div className="kpi-value">{aidReviewCount}</div>
+          <div className="kpi-sub">Pending or incomplete checklists</div>
+        </div>
       </div>
 
       {error && (
@@ -221,9 +255,29 @@ export function StaffDashboard() {
             id="staff-queue-heading"
             style={{ margin: 0, fontSize: 17, display: 'flex', alignItems: 'center', gap: 8 }}
           >
-            <ClipboardList size={18} aria-hidden="true" /> Daily Queue ({queueData?.total_in_queue ?? 0})
+            <ClipboardList size={18} aria-hidden="true" /> Daily Queue ({filteredQueue.length}
+            {queueFilter !== 'all' ? ` of ${queue.length}` : ''})
           </h2>
-          <span className="badge badge-teal">Date: {selectedDate}</span>
+
+          <div className="filter-pills" role="group" aria-label="Filter queue by status">
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'confirmed', label: 'Confirmed' },
+              { id: 'completed', label: 'Completed' },
+              { id: 'no_show', label: 'No-Show' },
+              { id: 'medical_aid', label: 'Medical Aid' },
+            ].map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                aria-pressed={queueFilter === pill.id}
+                className={`pill-btn ${queueFilter === pill.id ? 'active' : ''}`}
+                onClick={() => setQueueFilter(pill.id)}
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {!isValidDate ? (
@@ -234,9 +288,11 @@ export function StaffDashboard() {
           <p role="status" aria-busy="true" style={{ color: 'var(--text-muted)' }}>
             Loading priority-sorted queue for {selectedDate}...
           </p>
-        ) : (queueData?.queue?.length ?? 0) === 0 ? (
+        ) : filteredQueue.length === 0 ? (
           <p style={{ color: 'var(--text-muted)', margin: '8px 0 0' }}>
-            No active appointments queued for {selectedDate}.
+            {queue.length === 0
+              ? `No active appointments queued for ${selectedDate}.`
+              : 'No appointments match the selected filter.'}
           </p>
         ) : (
           <div
@@ -260,7 +316,7 @@ export function StaffDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {queueData.queue.map((item) => {
+                {filteredQueue.map((item) => {
                   const aid = item.medical_aid_request
                   return (
                     <tr key={item.appointment_id}>
@@ -278,7 +334,8 @@ export function StaffDashboard() {
                       <td>
                         <strong>{item.patient?.full_name}</strong>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                          {formatBarangay(item.patient?.barangay)} · {item.patient?.sector_type?.replace('_', ' ')}
+                          {formatBarangay(item.patient?.barangay)} ·{' '}
+                          {SECTOR_LABELS[item.patient?.sector_type] || item.patient?.sector_type}
                         </div>
                         {item.patient?.contact_number && (
                           <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
@@ -289,7 +346,7 @@ export function StaffDashboard() {
                       <td>
                         <strong>{item.service?.service_name}</strong>
                         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                          {item.urgency_level.replaceAll('_', ' ')}
+                          {URGENCY_LABELS[item.urgency_level] || item.urgency_level}
                         </div>
                         {item.patient_notes && (
                           <div style={{ fontSize: 11, color: 'var(--text)', marginTop: 2 }}>
@@ -408,7 +465,9 @@ export function StaffDashboard() {
               <span>
                 <strong>{editingAid.appointment.patient?.full_name}</strong> ·{' '}
                 <code>{editingAid.appointment.reference_code}</code> (
-                {editingAid.aid.assistance_type.replaceAll('_', ' ')})
+                {ASSISTANCE_LABELS[editingAid.aid.assistance_type] ||
+                  editingAid.aid.assistance_type}
+                )
               </span>
             </div>
 

@@ -1,8 +1,8 @@
-import { AlertCircle, UserPlus } from 'lucide-react'
+import { AlertCircle, CircleHelp, Eye, EyeOff } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import cabuyaoHospital from '../assets/cabuyao-hospital.jpg'
-import hainLogo from '../assets/hain-logo.png'
+import { PublicPageShell } from '../components/PublicPageShell'
 import { CABUYAO_BARANGAYS, ROLE_HOME, SECTOR_OPTIONS } from '../constants/cabuyao'
 import { useAuth } from '../context/useAuth'
 import { useFormValidationAria } from '../hooks/useFormValidationAria'
@@ -24,6 +24,7 @@ export function RegisterPage() {
     password_confirmation: '',
   })
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({})
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -45,6 +46,7 @@ export function RegisterPage() {
         delete copy[name]
         return copy
       })
+      requestAnimationFrame(() => syncValidation())
     }
     if ((name === 'password' || name === 'password_confirmation') && confirmPasswordRef.current) {
       const mismatch =
@@ -72,51 +74,67 @@ export function RegisterPage() {
     }
   }
 
-  return (
-    <div className="auth-shell">
-      <aside className="auth-hero">
-        <img
-          src={cabuyaoHospital}
-          alt="Cabuyao City Hospital building facade and entrance sign"
-          width="335"
-          height="597"
-          fetchPriority="high"
-          className="auth-hero-photo"
-        />
-        <div className="auth-hero-scrim" aria-hidden="true" />
+  const navActions = (
+    <Link to="/faq" className="civic-nav-pill">
+      <CircleHelp size={15} aria-hidden="true" />
+      <span>Help &amp; FAQ</span>
+    </Link>
+  )
 
-        <div className="auth-hero-content">
-          <div className="hain-logo-plate">
-            <img src={hainLogo} alt="HAIN Center — Helping All In Need" width="162" height="104" />
-          </div>
-          <div className="auth-badge">RESIDENT REGISTRATION · CABUYAO</div>
-          <h1>Register for HAIN Community Health Services</h1>
-          <p>
-            Create your Cabuyao resident profile once to check live daily diagnostic, vaccination,
-            and medical assistance slots and receive automatic vulnerable-sector prioritization.
+  const backdrop = (
+    <div className="civic-backdrop" aria-hidden="true">
+      <img
+        src={cabuyaoHospital}
+        alt=""
+        width="335"
+        height="597"
+        fetchPriority="high"
+        className="civic-backdrop-img"
+      />
+      <div className="civic-backdrop-scrim" />
+    </div>
+  )
+
+  return (
+    <PublicPageShell
+      title="Create Resident Account · Cabuyao HAIN Center"
+      mainId="register-main-content"
+      skipLabel="Skip to registration form"
+      brandTo="/login"
+      navActions={navActions}
+      backdrop={backdrop}
+      pageClassName="civic-page-auth register-page"
+    >
+      <div className="civic-auth-grid civic-auth-grid-register">
+        <div className="civic-editorial">
+          <span className="civic-editorial-eyebrow">RESIDENT REGISTRATION · CABUYAO</span>
+          <h1>One resident profile for HAIN services.</h1>
+          <p className="civic-editorial-lead">
+            Register once to check live daily slots and receive automatic vulnerable-sector priority
+            across community health programs.
           </p>
 
-          <div className="hero-highlights">
-            <div className="hero-item">
-              <UserPlus size={18} aria-hidden="true" />
-              <div>
-                <strong>Vulnerable-Sector Priority (+20)</strong>
-                Senior Citizens (60+), PWDs, and Pregnant Patients automatically receive +20
-                priority weight in the health center queue.
-              </div>
+          <dl className="civic-spec-list">
+            <div className="civic-spec-row">
+              <dt>Sector priority</dt>
+              <dd>+20 for Senior Citizens (60+), PWDs &amp; Pregnant Patients; +0 Regular</dd>
             </div>
+            <div className="civic-spec-row">
+              <dt>Verification</dt>
+              <dd>Valid IDs and medical assistance documents are verified in person</dd>
+            </div>
+            <div className="civic-spec-row">
+              <dt>Emergency care</dt>
+              <dd>Life-threatening emergencies bypass online scheduling for immediate care</dd>
+            </div>
+          </dl>
+        </div>
+
+        <section className="civic-card" aria-labelledby="register-heading">
+          <div className="civic-card-header">
+            <span className="civic-card-kicker">RESIDENT PORTAL</span>
+            <h2 id="register-heading">Create Resident Account</h2>
           </div>
-        </div>
-
-        <div className="hero-footer auth-hero-content">
-          Already registered? Your session routes directly to your assigned portal.
-        </div>
-      </aside>
-
-      <section className="auth-main">
-        <div className="auth-card">
-          <h2>Create Resident Account</h2>
-          <p className="auth-subtitle">Fill in your details below to access the resident portal.</p>
 
           {error && (
             <div className="alert alert-danger" role="alert">
@@ -125,7 +143,12 @@ export function RegisterPage() {
             </div>
           )}
 
-          <form ref={formRef} className="form-grid" onSubmit={handleSubmit}>
+          <form
+            ref={formRef}
+            className="form-grid"
+            onSubmit={handleSubmit}
+            aria-labelledby="register-heading"
+          >
             <div className="field">
               <label htmlFor="full_name">Full Name</label>
               <input
@@ -156,25 +179,22 @@ export function RegisterPage() {
             <div className="form-row-2">
               <div className="field">
                 <label htmlFor="reg-email">Email Address</label>
-                <span id="reg-email-hint" className="field-hint">
-                  Used for sign-in
-                </span>
                 <input
                   id="reg-email"
                   name="email"
                   type="email"
                   autoComplete="username"
+                  autoCorrect="off"
+                  autoCapitalize="none"
                   spellCheck={false}
                   enterKeyHint="next"
                   maxLength={120}
                   aria-invalid={fieldErrors.email ? 'true' : undefined}
-                  aria-describedby={
-                    fieldErrors.email ? 'reg-email-hint reg-email-server-error' : 'reg-email-hint'
-                  }
+                  aria-describedby={fieldErrors.email ? 'reg-email-server-error' : undefined}
                   data-error="reg-email-error"
                   value={form.email}
                   onChange={(e) => updateField('email', e.target.value)}
-                  placeholder="elena@example.com"
+                  placeholder="name@example.com"
                   required
                 />
                 <div id="reg-email-error" className="error-msg">
@@ -188,10 +208,7 @@ export function RegisterPage() {
               </div>
 
               <div className="field">
-                <label htmlFor="contact_number">Contact Number</label>
-                <span id="reg-phone-hint" className="field-hint">
-                  PH mobile format: 09XXXXXXXXX or +639XXXXXXXXX
-                </span>
+                <label htmlFor="contact_number">Contact Number (PH Mobile)</label>
                 <input
                   id="contact_number"
                   name="contact_number"
@@ -203,9 +220,7 @@ export function RegisterPage() {
                   pattern="(09|\+639)\d{9}"
                   aria-invalid={fieldErrors.contact_number ? 'true' : undefined}
                   aria-describedby={
-                    fieldErrors.contact_number
-                      ? 'reg-phone-hint reg-phone-server-error'
-                      : 'reg-phone-hint'
+                    fieldErrors.contact_number ? 'reg-phone-server-error' : undefined
                   }
                   data-error="reg-phone-error"
                   value={form.contact_number}
@@ -230,6 +245,8 @@ export function RegisterPage() {
                 id="barangay"
                 name="barangay"
                 autoComplete="address-level3"
+                aria-invalid={fieldErrors.barangay ? 'true' : undefined}
+                aria-describedby={fieldErrors.barangay ? 'reg-barangay-server-error' : undefined}
                 value={form.barangay}
                 onChange={(e) => updateField('barangay', e.target.value)}
               >
@@ -239,41 +256,56 @@ export function RegisterPage() {
                   </option>
                 ))}
               </select>
-              {fieldErrors.barangay && <div className="field-error">{fieldErrors.barangay[0]}</div>}
+              {fieldErrors.barangay && (
+                <div id="reg-barangay-server-error" className="field-error">
+                  {fieldErrors.barangay[0]}
+                </div>
+              )}
             </div>
 
-            <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend style={{ fontSize: 13, fontWeight: 600, marginBottom: 6, color: 'var(--text)' }}>
+            <fieldset
+              className="sector-fieldset"
+              aria-describedby={fieldErrors.sector_type ? 'reg-sector-server-error' : undefined}
+            >
+              <legend className="sector-legend">
                 Sector Classification (Priority-Index Weight)
               </legend>
               <div className="sector-grid">
-                {SECTOR_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={form.sector_type === option.value}
-                    className={`sector-option ${form.sector_type === option.value ? 'active' : ''}`}
-                    onClick={() => updateField('sector_type', option.value)}
-                  >
-                    <div className="sector-option-title">
-                      <span>{option.label}</span>
-                      <span className="badge badge-teal">{option.weight}</span>
-                    </div>
-                    <div className="sector-option-desc">{option.description}</div>
-                  </button>
-                ))}
+                {SECTOR_OPTIONS.map((option) => {
+                  const isSelected = form.sector_type === option.value
+                  return (
+                    <label
+                      key={option.value}
+                      className={`sector-option-radio ${isSelected ? 'active' : ''}`}
+                    >
+                      <input
+                        type="radio"
+                        name="sector_type"
+                        value={option.value}
+                        checked={isSelected}
+                        onChange={(e) => updateField('sector_type', e.target.value)}
+                        className="sector-radio-input"
+                      />
+                      <span className="sector-radio-body">
+                        <span className="sector-option-title">
+                          <span>{option.label}</span>
+                          <span className="badge badge-teal">{option.weight}</span>
+                        </span>
+                      </span>
+                    </label>
+                  )
+                })}
               </div>
               {fieldErrors.sector_type && (
-                <div className="field-error">{fieldErrors.sector_type[0]}</div>
+                <div id="reg-sector-server-error" className="field-error">
+                  {fieldErrors.sector_type[0]}
+                </div>
               )}
             </fieldset>
 
             <div className="form-row-2">
               <div className="field">
-                <label htmlFor="new-password">New Password</label>
-                <span id="reg-password-hint" className="field-hint">
-                  At least 8 characters
-                </span>
+                <label htmlFor="new-password">New Password (min. 8 characters)</label>
                 <div className="password-wrap">
                   <input
                     id="new-password"
@@ -282,11 +314,7 @@ export function RegisterPage() {
                     autoComplete="new-password"
                     enterKeyHint="next"
                     aria-invalid={fieldErrors.password ? 'true' : undefined}
-                    aria-describedby={
-                      fieldErrors.password
-                        ? 'reg-password-hint reg-password-server-error'
-                        : 'reg-password-hint'
-                    }
+                    aria-describedby={fieldErrors.password ? 'reg-password-server-error' : undefined}
                     data-error="reg-password-error"
                     value={form.password}
                     onChange={(e) => updateField('password', e.target.value)}
@@ -300,7 +328,17 @@ export function RegisterPage() {
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword((prev) => !prev)}
                   >
-                    {showPassword ? 'Hide' : 'Show'}
+                    {showPassword ? (
+                      <>
+                        <EyeOff size={14} aria-hidden="true" />
+                        <span>Hide</span>
+                      </>
+                    ) : (
+                      <>
+                        <Eye size={14} aria-hidden="true" />
+                        <span>Show</span>
+                      </>
+                    )}
                   </button>
                 </div>
                 <div id="reg-password-error" className="error-msg">
@@ -315,43 +353,71 @@ export function RegisterPage() {
 
               <div className="field">
                 <label htmlFor="password_confirmation">Confirm Password</label>
-                <span id="reg-confirm-hint" className="field-hint">
-                  Re-enter your password
-                </span>
-                <input
-                  ref={confirmPasswordRef}
-                  id="password_confirmation"
-                  name="password_confirmation"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  enterKeyHint="done"
-                  aria-describedby="reg-confirm-hint"
-                  data-error="reg-confirm-error"
-                  value={form.password_confirmation}
-                  onChange={(e) => updateField('password_confirmation', e.target.value)}
-                  minLength={8}
-                  required
-                />
+                <div className="password-wrap">
+                  <input
+                    ref={confirmPasswordRef}
+                    id="password_confirmation"
+                    name="password_confirmation"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    enterKeyHint="done"
+                    aria-invalid={fieldErrors.password_confirmation ? 'true' : undefined}
+                    aria-describedby={
+                      fieldErrors.password_confirmation ? 'reg-confirm-server-error' : undefined
+                    }
+                    data-error="reg-confirm-error"
+                    value={form.password_confirmation}
+                    onChange={(e) => updateField('password_confirmation', e.target.value)}
+                    minLength={8}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle"
+                    aria-pressed={showConfirmPassword}
+                    aria-label={
+                      showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
+                    }
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  >
+                    {showConfirmPassword ? (
+                      <>
+                        <EyeOff size={14} aria-hidden="true" />
+                        <span>Hide</span>
+                      </>
+                    ) : (
+                      <>
+                        <Eye size={14} aria-hidden="true" />
+                        <span>Show</span>
+                      </>
+                    )}
+                  </button>
+                </div>
                 <div id="reg-confirm-error" className="error-msg">
                   Passwords must match and be at least 8 characters long.
                 </div>
+                {fieldErrors.password_confirmation && (
+                  <div id="reg-confirm-server-error" className="field-error">
+                    {fieldErrors.password_confirmation[0]}
+                  </div>
+                )}
               </div>
             </div>
 
-            <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
+            <button
+              type="submit"
+              className="btn btn-primary btn-full civic-submit-btn"
+              disabled={submitting}
+            >
               {submitting ? 'Creating account...' : 'Create Resident Account'}
             </button>
           </form>
 
-          <p style={{ marginTop: 18, fontSize: 13, textAlign: 'center', color: 'var(--text-muted)' }}>
+          <p className="civic-card-footer-prompt">
             Already have an account? <Link to="/login">Sign in</Link>
           </p>
-
-          <p className="faq-login-help">
-            Need assistance? <Link to="/faq">Visit Help & FAQ</Link>
-          </p>
-        </div>
-      </section>
-    </div>
+        </section>
+      </div>
+    </PublicPageShell>
   )
 }

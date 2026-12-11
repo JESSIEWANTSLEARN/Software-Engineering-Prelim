@@ -1,8 +1,16 @@
-import { AlertCircle, CalendarCheck, ShieldCheck, Users } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowRight,
+  CircleHelp,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+} from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import cabuyaoHospital from '../assets/cabuyao-hospital.jpg'
-import hainLogo from '../assets/hain-logo.png'
+import { PublicPageShell } from '../components/PublicPageShell'
 import { DEMO_ACCOUNTS, ROLE_HOME } from '../constants/cabuyao'
 import { useAuth } from '../context/useAuth'
 import { useFormValidationAria } from '../hooks/useFormValidationAria'
@@ -64,68 +72,70 @@ export function LoginPage() {
     requestAnimationFrame(() => syncValidation())
   }
 
+  const navActions = (
+    <Link to="/faq" className="civic-nav-pill">
+      <CircleHelp size={15} aria-hidden="true" />
+      <span>Help &amp; FAQ</span>
+    </Link>
+  )
+
+  const backdrop = (
+    <div className="civic-backdrop" aria-hidden="true">
+      <img
+        src={cabuyaoHospital}
+        alt=""
+        width="335"
+        height="597"
+        fetchPriority="high"
+        className="civic-backdrop-img"
+      />
+      <div className="civic-backdrop-scrim" />
+    </div>
+  )
+
   return (
-    <div className="auth-shell">
-      <aside className="auth-hero">
-        <img
-          src={cabuyaoHospital}
-          alt="Cabuyao City Hospital building facade and entrance sign"
-          width="335"
-          height="597"
-          fetchPriority="high"
-          className="auth-hero-photo"
-        />
-        <div className="auth-hero-scrim" aria-hidden="true" />
-
-        <div className="auth-hero-content">
-          <div className="hain-logo-plate">
-            <img src={hainLogo} alt="HAIN Center — Helping All In Need" width="162" height="104" />
-          </div>
-          <div className="auth-badge">CITY OF CABUYAO · I.H.E.L.P. HEALTH</div>
-          <h1>Priority-Indexed Community Health Scheduling</h1>
-          <p>
-            Real-time daily slot visibility, automated capacity caps, and transparent priority
-            queuing for HAIN Center diagnostic, vaccination, and medical aid services.
+    <PublicPageShell
+      title="Sign In · Cabuyao HAIN Center"
+      mainId="login-main-content"
+      skipLabel="Skip to sign-in form"
+      brandTo="/login"
+      navActions={navActions}
+      backdrop={backdrop}
+      pageClassName="civic-page-auth login-page"
+    >
+      <div className="civic-auth-grid civic-auth-grid-login">
+        <div className="civic-editorial">
+          <span className="civic-editorial-eyebrow">CITY OF CABUYAO · HAIN CENTER</span>
+          <h1>Community health, one priority portal.</h1>
+          <p className="civic-editorial-lead">
+            Check live daily service slots, book appointments online, and track assistance document
+            verification across HAIN Center programs.
           </p>
 
-          <div className="hero-highlights">
-            <div className="hero-item">
-              <CalendarCheck size={18} aria-hidden="true" />
-              <div>
-                <strong>Live Daily Capacity Caps</strong>
-                Check remaining X-Ray, Ultrasound, CT Scan, Anti-Rabies, and Medical Aid slots
-                before traveling.
-              </div>
+          <dl className="civic-spec-list">
+            <div className="civic-spec-row">
+              <dt>Health services</dt>
+              <dd>
+                Digital X-Ray, Ultrasound, CT Scan, Mammogram, Anti-Rabies, Immunization &amp;
+                Medical Aid
+              </dd>
             </div>
-            <div className="hero-item">
-              <Users size={18} aria-hidden="true" />
-              <div>
-                <strong>Deterministic Priority-Index</strong>
-                Prioritizes Day-0 Animal Bite cases (+40), urgent referrals (+25), and Senior / PWD
-                / Pregnant residents (+20).
-              </div>
+            <div className="civic-spec-row">
+              <dt>Priority queue</dt>
+              <dd>Ordered by clinical urgency and vulnerable sector, then FIFO booking time</dd>
             </div>
-            <div className="hero-item">
-              <ShieldCheck size={18} aria-hidden="true" />
-              <div>
-                <strong>Role-Based Portals</strong>
-                Dedicated dashboards for Residents, Health Center Staff, and System Administrators.
-              </div>
+            <div className="civic-spec-row">
+              <dt>Emergency care</dt>
+              <dd>Life-threatening emergencies bypass online scheduling for immediate care</dd>
             </div>
+          </dl>
+        </div>
+
+        <section className="civic-card" aria-labelledby="login-heading">
+          <div className="civic-card-header">
+            <span className="civic-card-kicker">PORTAL ACCESS</span>
+            <h2 id="login-heading">Sign in to your account</h2>
           </div>
-        </div>
-
-        <div className="hero-footer auth-hero-content">
-          CSP109 Software Engineering 1 · Group 11 · University of Cabuyao
-        </div>
-      </aside>
-
-      <section className="auth-main">
-        <div className="auth-card">
-          <h2>Sign in to HAIN Portal</h2>
-          <p className="auth-subtitle">
-            Enter your account credentials to continue to your role dashboard.
-          </p>
 
           {error && (
             <div className="alert alert-danger" role="alert">
@@ -134,33 +144,42 @@ export function LoginPage() {
             </div>
           )}
 
-          <form ref={formRef} className="form-grid" onSubmit={handleSubmit}>
+          <form
+            ref={formRef}
+            className="form-grid"
+            onSubmit={handleSubmit}
+            aria-labelledby="login-heading"
+          >
             <div className="field">
-              <label htmlFor="email">Email Address</label>
-              <span id="login-email-hint" className="field-hint">
-                Format: you@cabuyao-hain.local
-              </span>
+              <label htmlFor="email" className="login-field-label">
+                <Mail size={15} aria-hidden="true" />
+                <span>Email Address</span>
+              </label>
               <input
                 id="email"
                 name="email"
                 type="email"
                 autoComplete="username"
+                autoCorrect="off"
+                autoCapitalize="none"
                 spellCheck={false}
                 enterKeyHint="next"
-                aria-describedby="login-email-hint"
                 data-error="login-email-error"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@cabuyao-hain.local"
+                placeholder="name@example.com"
                 required
               />
               <div id="login-email-error" className="error-msg">
-                Please enter a valid email address (for example, you@cabuyao-hain.local).
+                Please enter a valid email address.
               </div>
             </div>
 
             <div className="field">
-              <label htmlFor="current-password">Password</label>
+              <label htmlFor="current-password" className="login-field-label">
+                <Lock size={15} aria-hidden="true" />
+                <span>Password</span>
+              </label>
               <div className="password-wrap">
                 <input
                   id="current-password"
@@ -181,7 +200,17 @@ export function LoginPage() {
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword((prev) => !prev)}
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  {showPassword ? (
+                    <>
+                      <EyeOff size={14} aria-hidden="true" />
+                      <span>Hide</span>
+                    </>
+                  ) : (
+                    <>
+                      <Eye size={14} aria-hidden="true" />
+                      <span>Show</span>
+                    </>
+                  )}
                 </button>
               </div>
               <div id="login-password-error" className="error-msg">
@@ -189,27 +218,31 @@ export function LoginPage() {
               </div>
             </div>
 
-            <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
-              {submitting ? 'Signing in...' : 'Sign In'}
+            <button
+              type="submit"
+              className="btn btn-primary btn-full civic-submit-btn"
+              disabled={submitting}
+            >
+              <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
+              {!submitting && <ArrowRight size={16} aria-hidden="true" />}
             </button>
           </form>
 
-          <p style={{ marginTop: 18, fontSize: 13, textAlign: 'center', color: 'var(--text-muted)' }}>
+          <p className="civic-card-footer-prompt">
             New Cabuyao resident? <Link to="/register">Create a Resident Account</Link>
           </p>
 
-          <p className="faq-login-help">
-            Need assistance? <Link to="/faq">Visit Help & FAQ</Link>
-          </p>
-
-          <div className="demo-box">
-            <div className="demo-box-title">Quick-Fill Demo Accounts (Password: Password123!)</div>
-            <div className="demo-grid">
+          <div className="login-demo-panel">
+            <div className="login-demo-heading">
+              <span>Demo Quick-Fill</span>
+              <small>Password: Password123!</small>
+            </div>
+            <div className="login-demo-grid">
               {DEMO_ACCOUNTS.map((account) => (
                 <button
                   key={account.email}
                   type="button"
-                  className="demo-btn"
+                  className="login-demo-chip"
                   onClick={() => fillDemo(account)}
                 >
                   <strong>{account.label}</strong>
@@ -218,8 +251,8 @@ export function LoginPage() {
               ))}
             </div>
           </div>
-        </div>
-      </section>
-    </div>
+        </section>
+      </div>
+    </PublicPageShell>
   )
 }

@@ -2,6 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var scheme = localStorage.getItem('color-scheme');
+        if (scheme === 'light' || scheme === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = scheme;
+        }
+      } catch {}
+    </script>
     <link rel="icon" type="image/png" href="/hain-logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cabuyao HAIN Center — Priority Health Appointment System</title>

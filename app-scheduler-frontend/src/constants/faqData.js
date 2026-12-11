@@ -21,7 +21,7 @@ export const FAQ_CATEGORIES = [
       {
         question: 'What health services are available?',
         answer:
-          'The system covers seven health services: Digital X-Ray, Ultrasound, CT Scan, Mammogram, Anti-Rabies Vaccination, Routine Immunization, and Medical & Financial Assistance.',
+          'The system covers seven health services: Digital X-Ray, Ultrasound, CT Scan, Mammogram, Anti-Rabies Vaccination, Routine Immunization, and Medical & Financial Assistance Desk.',
       },
     ],
   },

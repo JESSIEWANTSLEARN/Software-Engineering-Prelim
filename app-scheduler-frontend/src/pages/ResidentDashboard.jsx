@@ -10,15 +10,18 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import cabuyaoHospital from '../assets/cabuyao-hospital.jpg'
 import hainLogo from '../assets/hain-logo.png'
+import { FacilityBanner } from '../components/FacilityBanner'
 import { ModalDialog } from '../components/ModalDialog'
 import { PortalLayout } from '../components/PortalLayout'
 import {
   AID_STATUS_LABELS,
   APPOINTMENT_STATUS_LABELS,
+  ASSISTANCE_LABELS,
   ASSISTANCE_OPTIONS,
   CATEGORY_LABELS,
+  SECTOR_LABELS,
+  URGENCY_LABELS,
   URGENCY_OPTIONS,
 } from '../constants/cabuyao'
 import { useAuth } from '../context/useAuth'
@@ -178,7 +181,7 @@ export function ResidentDashboard() {
   const appointments = dashboard?.appointments || []
 
   return (
-    <PortalLayout>
+    <PortalLayout title="Resident Portal · Cabuyao HAIN Center">
       {accessDenied && (
         <div className="alert alert-warning no-print" role="alert">
           <ShieldAlert size={18} aria-hidden="true" />
@@ -193,27 +196,12 @@ export function ResidentDashboard() {
         </div>
       )}
 
-      <section className="facility-banner no-print" aria-label="Cabuyao HAIN Center facility overview">
-        <img
-          src={cabuyaoHospital}
-          alt="Cabuyao City Hospital exterior entrance"
-          width="335"
-          height="597"
-          fetchPriority="high"
-          className="facility-banner-img"
-        />
-        <div className="facility-banner-scrim" aria-hidden="true" />
-
-        <div className="facility-banner-body">
-          <div className="auth-badge">CITY OF CABUYAO · HAIN CENTER</div>
-          <h1>Resident Health Service Board</h1>
-          <p>
-            Live daily remaining slots across diagnostic imaging, anti-rabies vaccination, and
-            medical assistance programs.
-          </p>
-        </div>
-
-        <div className="facility-banner-controls">
+      <FacilityBanner
+        eyebrow="CITY OF CABUYAO · HAIN CENTER"
+        title="Resident Health Service Board"
+        description="Live daily remaining slots across diagnostic imaging, anti-rabies vaccination, and medical assistance programs."
+        label="Cabuyao HAIN Center facility overview"
+        controls={
           <div className="field">
             <label htmlFor="slot-date">Booking &amp; Slot Date</label>
             <input
@@ -225,14 +213,14 @@ export function ResidentDashboard() {
               onChange={(e) => setSelectedDate(e.target.value)}
             />
           </div>
-        </div>
-      </section>
+        }
+      />
 
       <div className="kpi-grid no-print">
         <div className="card">
           <div className="kpi-label">Resident Sector</div>
-          <div className="kpi-value" style={{ fontSize: 20, textTransform: 'capitalize' }}>
-            {user?.sector_type?.replace('_', ' ')}
+          <div className="kpi-value" style={{ fontSize: 20 }}>
+            {SECTOR_LABELS[user?.sector_type] || user?.sector_type}
           </div>
           <div className="kpi-sub">
             Priority Sector Weight: <strong>+{user?.sector_weight ?? 0}</strong>
@@ -381,7 +369,7 @@ export function ResidentDashboard() {
 
                     <div className="appointment-meta">
                       Date: <strong>{String(appt.appointment_date).slice(0, 10)}</strong> · Urgency:{' '}
-                      <span>{appt.urgency_level.replaceAll('_', ' ')}</span>
+                      <span>{URGENCY_LABELS[appt.urgency_level] || appt.urgency_level}</span>
                       {appt.patient_notes && <> · Notes: {appt.patient_notes}</>}
                     </div>
 
@@ -389,7 +377,11 @@ export function ResidentDashboard() {
                       <div className="aid-feedback-box">
                         <div className="aid-feedback-top">
                           <span>
-                            Medical Aid Checklist (<strong>{aid.assistance_type.replaceAll('_', ' ')}</strong>):
+                            Medical Aid Checklist (
+                            <strong>
+                              {ASSISTANCE_LABELS[aid.assistance_type] || aid.assistance_type}
+                            </strong>
+                            ):
                           </span>
                           <span
                             className={`badge ${
@@ -536,6 +528,7 @@ export function ResidentDashboard() {
               <label htmlFor="patient-notes">Patient Notes (Optional)</label>
               <input
                 id="patient-notes"
+                type="text"
                 maxLength={255}
                 value={patientNotes}
                 onChange={(e) => setPatientNotes(e.target.value)}
@@ -554,6 +547,11 @@ export function ResidentDashboard() {
                 P = {previewScore}
               </span>
             </div>
+
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
+              Appointments reserve a date-based queue slot (no guaranteed clock time).
+              Life-threatening emergencies bypass online scheduling.
+            </p>
 
             <div className="modal-actions">
               <button
@@ -603,7 +601,8 @@ export function ResidentDashboard() {
               <div>
                 <dt>Barangay / Sector</dt>
                 <dd>
-                  {formatBarangay(user?.barangay)} ({user?.sector_type?.replace('_', ' ')})
+                  {formatBarangay(user?.barangay)} (
+                  {SECTOR_LABELS[user?.sector_type] || user?.sector_type})
                 </dd>
               </div>
               <div>
@@ -623,7 +622,8 @@ export function ResidentDashboard() {
               <div>
                 <dt>Priority-Index Score</dt>
                 <dd>
-                  <strong>P = {slipAppointment.priority_score}</strong> ({slipAppointment.urgency_level.replaceAll('_', ' ')})
+                  <strong>P = {slipAppointment.priority_score}</strong> (
+                  {URGENCY_LABELS[slipAppointment.urgency_level] || slipAppointment.urgency_level})
                 </dd>
               </div>
               <div>
@@ -634,7 +634,9 @@ export function ResidentDashboard() {
                 <div>
                   <dt>Medical Aid Request</dt>
                   <dd>
-                    {slipAppointment.medical_aid_request.assistance_type.replaceAll('_', ' ')} (
+                    {ASSISTANCE_LABELS[slipAppointment.medical_aid_request.assistance_type] ||
+                      slipAppointment.medical_aid_request.assistance_type}{' '}
+                    (
                     {AID_STATUS_LABELS[slipAppointment.medical_aid_request.aid_status] ||
                       slipAppointment.medical_aid_request.aid_status}
                     )
@@ -642,6 +644,11 @@ export function ResidentDashboard() {
                 </div>
               )}
             </dl>
+
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
+              Date-based queue (ordered by Priority Index, then booking time). Present required
+              physical documents to Health Center Staff upon arrival.
+            </p>
 
             <div className="modal-actions no-print">
               <button
